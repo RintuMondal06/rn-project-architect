@@ -1,0 +1,338 @@
+{
+  "app": {
+    "name": "Field Sales",
+    "slug": "field-sales"
+  },
+  "runtime": "expo",
+  "navigation": "expo-router",
+  "mode": "brd-only",
+  "entry": {
+    "public": "AUTH-LOGIN",
+    "app": "HOME"
+  },
+  "roles": [
+    "Salesperson"
+  ],
+  "features": [
+    {
+      "id": "auth",
+      "name": "Authentication"
+    },
+    {
+      "id": "home",
+      "name": "Home"
+    },
+    {
+      "id": "stores",
+      "name": "Stores"
+    },
+    {
+      "id": "products",
+      "name": "Products"
+    },
+    {
+      "id": "orders",
+      "name": "Orders"
+    },
+    {
+      "id": "profile",
+      "name": "Profile"
+    }
+  ],
+  "screens": [
+    {
+      "id": "AUTH-LOGIN",
+      "component": "LoginScreen",
+      "feature": "auth",
+      "flow": "public",
+      "roles": [
+        "Salesperson"
+      ],
+      "req": [
+        "AUTH-01"
+      ],
+      "design": "not-provided"
+    },
+    {
+      "id": "HOME",
+      "component": "HomeScreen",
+      "feature": "home",
+      "flow": "app",
+      "roles": [
+        "Salesperson"
+      ],
+      "req": [],
+      "design": "not-provided"
+    },
+    {
+      "id": "STORE-LIST",
+      "component": "StoreListScreen",
+      "feature": "stores",
+      "flow": "app",
+      "roles": [
+        "Salesperson"
+      ],
+      "req": [
+        "STORE-01"
+      ],
+      "design": "not-provided"
+    },
+    {
+      "id": "STORE-DETAILS",
+      "component": "StoreDetailsScreen",
+      "feature": "stores",
+      "flow": "app",
+      "roles": [
+        "Salesperson"
+      ],
+      "req": [
+        "STORE-02"
+      ],
+      "design": "not-provided",
+      "params": {
+        "storeId": "string"
+      }
+    },
+    {
+      "id": "PROD-LIST",
+      "component": "ProductListScreen",
+      "feature": "products",
+      "flow": "app",
+      "roles": [
+        "Salesperson"
+      ],
+      "req": [
+        "PROD-01"
+      ],
+      "design": "not-provided"
+    },
+    {
+      "id": "PROD-DETAILS",
+      "component": "ProductDetailsScreen",
+      "feature": "products",
+      "flow": "app",
+      "roles": [
+        "Salesperson"
+      ],
+      "req": [
+        "PROD-02"
+      ],
+      "design": "not-provided",
+      "params": {
+        "productId": "string"
+      }
+    },
+    {
+      "id": "ORDER-CREATE",
+      "component": "OrderCreateScreen",
+      "feature": "orders",
+      "flow": "app",
+      "roles": [
+        "Salesperson"
+      ],
+      "req": [
+        "ORDER-01"
+      ],
+      "design": "not-provided",
+      "params": {
+        "storeId": "string"
+      }
+    },
+    {
+      "id": "ORDER-REVIEW",
+      "component": "OrderReviewScreen",
+      "feature": "orders",
+      "flow": "app",
+      "roles": [
+        "Salesperson"
+      ],
+      "req": [
+        "ORDER-02"
+      ],
+      "design": "not-provided"
+    },
+    {
+      "id": "ORDER-HISTORY",
+      "component": "OrderHistoryScreen",
+      "feature": "orders",
+      "flow": "app",
+      "roles": [
+        "Salesperson"
+      ],
+      "req": [
+        "ORDER-03"
+      ],
+      "design": "not-provided"
+    },
+    {
+      "id": "ORDER-DETAILS",
+      "component": "OrderDetailsScreen",
+      "feature": "orders",
+      "flow": "app",
+      "roles": [
+        "Salesperson"
+      ],
+      "req": [
+        "ORDER-04"
+      ],
+      "design": "not-provided",
+      "params": {
+        "orderId": "string"
+      }
+    },
+    {
+      "id": "PROFILE",
+      "component": "ProfileScreen",
+      "feature": "profile",
+      "flow": "app",
+      "roles": [
+        "Salesperson"
+      ],
+      "req": [
+        "PROF-01"
+      ],
+      "design": "not-provided"
+    },
+    {
+      "id": "SETTINGS",
+      "component": "SettingsScreen",
+      "feature": "profile",
+      "flow": "app",
+      "roles": [
+        "Salesperson"
+      ],
+      "req": [
+        "PROF-02"
+      ],
+      "design": "not-provided"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "AUTH-01",
+      "text": "Login screen access",
+      "status": "scaffolded"
+    },
+    {
+      "id": "AUTH-02",
+      "text": "Post-auth entry (structural only, no backend)",
+      "status": "not-in-scope"
+    },
+    {
+      "id": "STORE-01",
+      "text": "Assigned store list",
+      "status": "scaffolded"
+    },
+    {
+      "id": "STORE-02",
+      "text": "Store details",
+      "status": "scaffolded"
+    },
+    {
+      "id": "PROD-01",
+      "text": "Product catalogue",
+      "status": "scaffolded"
+    },
+    {
+      "id": "PROD-02",
+      "text": "Product details",
+      "status": "scaffolded"
+    },
+    {
+      "id": "ORDER-01",
+      "text": "Start order for a store",
+      "status": "scaffolded"
+    },
+    {
+      "id": "ORDER-02",
+      "text": "Review draft order",
+      "status": "scaffolded"
+    },
+    {
+      "id": "ORDER-03",
+      "text": "Order history",
+      "status": "scaffolded"
+    },
+    {
+      "id": "ORDER-04",
+      "text": "Order details",
+      "status": "scaffolded"
+    },
+    {
+      "id": "PROF-01",
+      "text": "Profile",
+      "status": "scaffolded"
+    },
+    {
+      "id": "PROF-02",
+      "text": "Settings",
+      "status": "scaffolded"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "AUTH-LOGIN",
+      "to": "HOME",
+      "evidence": "confirmed"
+    },
+    {
+      "from": "HOME",
+      "to": "STORE-LIST",
+      "evidence": "inferred"
+    },
+    {
+      "from": "HOME",
+      "to": "PROD-LIST",
+      "evidence": "inferred"
+    },
+    {
+      "from": "HOME",
+      "to": "ORDER-HISTORY",
+      "evidence": "inferred"
+    },
+    {
+      "from": "HOME",
+      "to": "PROFILE",
+      "evidence": "inferred"
+    },
+    {
+      "from": "STORE-LIST",
+      "to": "STORE-DETAILS",
+      "evidence": "confirmed"
+    },
+    {
+      "from": "STORE-DETAILS",
+      "to": "ORDER-CREATE",
+      "evidence": "inferred"
+    },
+    {
+      "from": "PROD-LIST",
+      "to": "PROD-DETAILS",
+      "evidence": "confirmed"
+    },
+    {
+      "from": "ORDER-CREATE",
+      "to": "ORDER-REVIEW",
+      "evidence": "confirmed"
+    },
+    {
+      "from": "ORDER-HISTORY",
+      "to": "ORDER-DETAILS",
+      "evidence": "confirmed"
+    },
+    {
+      "from": "PROFILE",
+      "to": "SETTINGS",
+      "evidence": "confirmed"
+    }
+  ],
+  "assumptions": [
+    "Home screen added: BRD navigation notes list Home but give no requirement",
+    "Tab/drawer presentation unspecified: native stack used, no chrome",
+    "Draft order held in local state, so OrderReview takes no params"
+  ],
+  "open_questions": [
+    "Should Home be a dashboard or a redirect to Stores?"
+  ],
+  "conflicts": []
+}
