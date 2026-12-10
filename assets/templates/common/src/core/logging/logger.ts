@@ -1,3 +1,5 @@
+import { crashReporter } from '@/core/monitoring/crashReporter';
+
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 type LogContext = Record<string, unknown>;
 
@@ -18,8 +20,9 @@ const write = (level: LogLevel, message: string, context?: LogContext) => {
   if (LEVEL_ORDER[level] < LEVEL_ORDER[MIN_LEVEL]) return;
   const method = level === 'debug' ? 'log' : level;
   const args = context ? [redact(context)] : [];
-  // eslint-disable-next-line no-console
   console[method](`[${level}] ${message}`, ...args);
+  // Warnings and errors become crash-report breadcrumbs (message only: context may hold personal data).
+  if (level === 'warn' || level === 'error') crashReporter.breadcrumb(`[${level}] ${message}`);
 };
 
 export const logger = {

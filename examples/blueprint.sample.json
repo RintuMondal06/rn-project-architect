@@ -329,10 +329,11 @@
   "assumptions": [
     "Home screen added: BRD navigation notes list Home but give no requirement",
     "Tab/drawer presentation unspecified: native stack used, no chrome",
-    "Draft order held in local state, so OrderReview takes no params"
+    "Draft order shared by OrderCreate and OrderReview lives in an orders feature Zustand store (when implemented), so OrderReview takes no params"
   ],
   "open_questions": [
-    "Should Home be a dashboard or a redirect to Stores?"
+    "Should Home be a dashboard or a redirect to Stores?",
+    "Tab bar, side menu or stacks only? The BRD leaves navigation chrome unspecified (layout omitted until answered)."
   ],
   "conflicts": []
 }
