@@ -10,7 +10,8 @@ const reanimatedResolver = (() => {
 module.exports = {
   preset: 'jest-expo',
   setupFiles: ['<rootDir>/jest.setup.ts'],
-  moduleNameMapper: { '^@/(.*)$': '<rootDir>/src/$1' },
+  // `.svg` first: Jest applies only the first matching pattern, and `@/assets/x.svg` also matches the alias.
+  moduleNameMapper: { '\\.svg$': '<rootDir>/jest/svgMock.tsx', '^@/(.*)$': '<rootDir>/src/$1' },
   ...(reanimatedResolver && { resolver: reanimatedResolver }),
   testPathIgnorePatterns: ['/node_modules/', '/android/', '/ios/'],
   transformIgnorePatterns: [

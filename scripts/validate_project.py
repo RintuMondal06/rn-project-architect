@@ -17,6 +17,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # keep the skill folder free of __pycache__
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blueprint import FLOWS, build_layout, containers_of, expo_route_file, leaves_with_chain, route_name  # noqa: E402
+from components import display_name, is_stub  # noqa: E402
 from scaffold import strip_jsonc, unused_layout_packages  # noqa: E402
 
 STATE_DIR = ".rn-architect"
@@ -28,11 +29,13 @@ FOUNDATION = [
     "src/core/errors/ErrorBoundary.tsx", "src/core/feedback/toast.ts", "src/core/session/sessionStore.ts",
     "src/core/storage/secureStorage.ts", "src/core/providers/AppProviders.tsx", "src/core/api/tokenRefresh.ts",
     "src/core/theme/useTheme.ts", "src/core/theme/palettes.ts", "src/core/monitoring/monitoring.ts",
-    "firebase.json", "jest.config.js", "jest.setup.ts",
+    "firebase.json", "jest.config.js", "jest.setup.ts", "metro.config.js", "src/types/svg.d.ts", "jest/svgMock.tsx",
+    "src/core/theme/fonts.ts", "src/core/theme/useAppFonts.ts",
 ]
 FOUNDATION_DEPS = [
     "axios", "zustand", "@tanstack/react-query", "react-native-toast-message", "react-native-safe-area-context",
     "@react-native-firebase/app", "@react-native-firebase/crashlytics", "@react-native-firebase/analytics",
+    "react-native-svg", "react-native-svg-transformer",
 ]
 
 
@@ -123,8 +126,26 @@ def main() -> int:
     for rel in FOUNDATION:
         check((root / rel).is_file(), f"foundation file missing: {rel}")
     expo_app = "expo" in deps
-    for dep in FOUNDATION_DEPS + (["expo-system-ui"] if expo_app else []):
+    for dep in FOUNDATION_DEPS + (["expo-system-ui", "expo-font", "expo-asset"] if expo_app else ["react-native-asset"]):
         check(dep in deps, f"foundation dependency not installed: {dep}")
+    for rel, marker, message in (
+        ("metro.config.js", "react-native-svg-transformer", "metro.config.js does not use react-native-svg-transformer (SVG imports fail)"),
+        ("jest.config.js", "svgMock", "jest.config.js does not map .svg imports to jest/svgMock.tsx"),
+    ):
+        if (root / rel).is_file():
+            check(marker in (root / rel).read_text(encoding="utf-8", errors="replace"), message)
+    if expo_app:
+        check((root / "src/core/theme/fontAssets.ts").is_file(), "foundation file missing: src/core/theme/fontAssets.ts")
+    else:
+        rn_config = root / "react-native.config.js"
+        check(rn_config.is_file() and "assets/fonts" in rn_config.read_text(encoding="utf-8", errors="replace"),
+              "react-native.config.js must list ./src/assets/fonts/ (custom font linking)")
+    fonts_ts = root / "src/core/theme/fonts.ts"
+    families = re.search(r"FONT_FAMILIES[^=]*=\s*\{(.*?)\};", fonts_ts.read_text(encoding="utf-8")
+                         if fonts_ts.is_file() else "", re.S)
+    for family in re.findall(r"\w+:\s*'([^']+)'", families.group(1) if families else ""):
+        check(any((root / "src/assets/fonts" / f"{family}{ext}").is_file() for ext in (".ttf", ".otf")),
+              f"font family {family} set in fonts.ts but src/assets/fonts/{family}.ttf|.otf is missing")
     scripts = pkg.get("scripts", {})
     for name in ("typecheck", "lint", "test"):
         check(name in scripts, f"package.json script missing: {name}")
@@ -207,6 +228,20 @@ def main() -> int:
                             check(False, f"layer violation: {rel} imports {spec}")
                         elif t_layer == "features" and t_feature != feature and len(target.parts) > 2 and target.parts[2] != "index":
                             check(False, f"feature deep import: {rel} imports {spec} (use the feature index)")
+
+        # Figma modes: "implemented" must be real UI; screens the user selected are tracked until done.
+        if mode != "brd-only":
+            for s in screens:
+                if s.get("ui") == "implemented" and is_stub(root, s):
+                    check(False, f"{s['id']}: ui is implemented but the screen is still the generated placeholder")
+            state_path = root / STATE_DIR / "state.json"
+            state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.is_file() else {}
+            chosen = set((state.get("components") or {}).get("selected", []))
+            left = [display_name(s) for s in screens if s["id"] in chosen and s.get("ui") != "implemented"]
+            if left:
+                warns.append(f"selected screens not implemented yet ({len(left)}): " + ", ".join(left))
+            elif not chosen and "generate" in state.get("done", []):
+                warns.append("Figma mode: no screens selected for the components phase yet (`scaffold.py screens`)")
 
         # Placeholders (no approved design, ui != implemented) must not invent UI, in every mode.
         for s in screens:

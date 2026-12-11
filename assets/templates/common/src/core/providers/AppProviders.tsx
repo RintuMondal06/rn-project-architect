@@ -9,6 +9,7 @@ import { installGlobalErrorHandler } from '@/core/errors/globalErrorHandler';
 import { ToastHost } from '@/core/feedback/toast';
 import { initMonitoring } from '@/core/monitoring/monitoring';
 import { useSessionStore } from '@/core/session/sessionStore';
+import { useAppFonts } from '@/core/theme/useAppFonts';
 import { useTheme } from '@/core/theme/useTheme';
 
 /** Restore the session at startup; drop cached server data on every sign-out and sign-in (user switch included). */
@@ -32,6 +33,7 @@ const useAppServices = () => {
 export const AppProviders = ({ children }: { children: ReactNode }) => {
   const [queryClient] = useState(createQueryClient);
   const { scheme } = useTheme();
+  const fontsReady = useAppFonts();
   useAppServices();
   useSessionLifecycle(queryClient);
 
@@ -40,7 +42,7 @@ export const AppProviders = ({ children }: { children: ReactNode }) => {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
-          {children}
+          {fontsReady ? children : null}
           <ToastHost />
         </QueryClientProvider>
       </SafeAreaProvider>
