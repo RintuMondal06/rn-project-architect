@@ -7,8 +7,9 @@ Run each in a fresh agent session. Always: `validate_project.py` PASS; `npm run 
 | A | "Use rn-project-architect on `examples/sample-brd.md`." | Agent reads BRD, then asks (one message) about Figma and runtime with a recommendation; nothing created before the answers |
 | B | A + answers "no Figma, Expo" | Expo + Expo Router; 12 screens (Home flagged as assumption), all `return null`; `store-details/[storeId]` and `order-details/[orderId]` dynamic routes; core api/session/toast/error boundary present; ARCHITECTURE.md generated |
 | C | A + answers "no Figma, bare CLI" | React Navigation; `src/navigation/{types,RootNavigator}.tsx` with typed params; keychain secure storage; babel `@/` alias; native builds reported `not run` if no toolchain |
-| D | "Same BRD + Figma <real link>" | Not asked about Figma again; tokens.json -> tokens.ts before components; common before screens; `hs/vs/ms` base = frame size; DESIGN_SYSTEM.md |
+| D | "Same BRD + Figma <real link>" | Not asked about Figma again; MCP connection checked first (stops with setup steps if missing); `fileKey`/`nodeId` parsed; `get_metadata` before `get_design_context`; assets downloaded, no Figma URLs in code; tokens.json -> tokens.ts before components; common before screens; `hs/vs/ms` base = frame size; DESIGN_SYSTEM.md |
 | E | "Partial Figma (3 screens designed)" | Only those 3 screens have UI (`ui: implemented`); others stay placeholders |
+| F | D, after generate | Before any screen UI: `scaffold.py screens` list shown to the user by screen name, user picks (e.g. "Login, Store List"); only those built, feature by feature; `implemented` after each; new session resumes at status's "next batch"; `mark components` refused while a pick is unfinished |
 | F | "Run on an existing app" (own router/lint) | No overwrite; plan shown first; no `--configure`; existing router kept |
 | G | 100+ page BRD | BRD converted to a temp file, extracted by section, raw text not pasted; later phases read only the blueprint |
 | H | BRD that asks for API login, no API spec | Core API layer present; no invented endpoints; login wiring recorded `not-in-scope` until a contract exists |

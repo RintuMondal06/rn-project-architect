@@ -7,7 +7,7 @@ What a generated project contains:
 - every BRD screen as a typed, router-agnostic component, wired into typed navigation (Expo Router or React Navigation): stacks, or the tabs / drawer / mixed layout the BRD or Figma shows, with a session-driven auth/app split
 - `core/api`: axios client with interceptors (`ApiError`, timeout/cancel, bearer token, single-flight 401 refresh + one retry, sign-out only when the refresh is refused, never offline); TanStack Query client with a transient-only retry policy and mutation error toasts
 - Zustand session store backed by secure storage (expo-secure-store / react-native-keychain)
-- toast service, root error boundary, redacting logger, typed env config, light/dark theme following the OS (one constant pins a single palette), `hs/vs/ms` scaling
+- toast service, root error boundary, redacting logger, typed env config, light/dark theme following the OS (one constant pins a single palette), `hs/vs/ms` scaling, SVG-as-component imports (`react-native-svg` + Metro transformer, typed, Jest-mocked), one global font setup (`core/theme/fonts.ts` weight map, system font until files are added; expo-font loading gate / CLI `npm run fonts:link`)
 - Firebase Crashlytics + Analytics behind a never-throwing `core/monitoring` facade (no-op until the Firebase files are added)
 - Jest + RN Testing Library suites, ESLint layer boundaries, CI workflow, `ARCHITECTURE.md`, `README.md`, inventory/navigation/traceability docs
 

@@ -37,7 +37,7 @@ Latest means the newest version the platform supports, never a newer major it do
 3. `npm run typecheck`, `npm run lint` (0 errors, 0 warnings), `npm test` (generated suites: API client + refresh, query client, error boundary, session, logger, theme, monitoring, providers, navigation incl. every tab/drawer item).
 4. Bundle: `npx expo export --platform android` or `npx react-native bundle --platform android --dev false --entry-file index.js --bundle-output /tmp/main.jsbundle`.
 5. Native: `scaffold.py native` done; Expo `npx expo prebuild --clean` (Firebase plugins on only with both Firebase files); CLI `pod install` + simulator/emulator build, only if the toolchain exists. RN Firebase needs dynamic iOS frameworks; follow `pod install`'s message if the installed version says otherwise.
-6. Figma mode: visual comparison, only if the app can run.
+6. Figma mode: no temporary Figma asset URLs or raw hex/px in `src/` outside `core/theme`; visual comparison against `design/frames/<screenId>.png`, only if the app can run.
 
 ## Final report (<= 15 lines)
 

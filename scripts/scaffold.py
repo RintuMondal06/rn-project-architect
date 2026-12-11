@@ -13,7 +13,13 @@
       After installing packages, and again after adding the Firebase files: React Native Firebase wiring.
       Expo: app.json config plugins (on only when both files exist). CLI: Podfile, AppDelegate, Gradle.
   scaffold.py status PROJECT
-      Print finished phases and the next one. Changes nothing.
+      Print finished phases and the next one; Figma modes also print components progress. Changes nothing.
+  scaffold.py screens PROJECT
+      Figma modes: list screens by name with design status, Figma frame and progress, for the user to choose from.
+  scaffold.py select PROJECT NAME... | --all [--authorise-inferred]
+      Record the user's choice of screens to build (names as `screens` shows them; --all = every complete frame).
+  scaffold.py implemented PROJECT NAME...
+      Mark finished screens `ui: implemented` (refused while the file is still the generated placeholder).
 """
 from __future__ import annotations
 
@@ -42,6 +48,7 @@ from blueprint import (  # noqa: E402
     screens_in,
     unplaced_screens,
 )
+import components  # noqa: E402
 from navgen import expo_push_call, expo_router_base, gen_expo_router, gen_jest_setup, gen_react_navigation, rn_navigate_call  # noqa: E402
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
@@ -54,6 +61,7 @@ STATE_DIR = ".rn-architect"
 STOCK_SIGNATURES = {
     "jest.config.js": ("preset:", 200),
     "babel.config.js": ("module:@react-native/babel-preset", 200),
+    "metro.config.js": ("const config = {};", 400),
 }
 # Stock legacy configs that --configure removes: ESLint 9 reads eslint.config.js only.
 STOCK_LEGACY_FILES = {".eslintrc.js": ("extends: '@react-native'", 200)}
@@ -343,6 +351,25 @@ To ship one palette set `APPEARANCE` in `core/theme/appearance.ts` to `'light'` 
 ({'app.json `userInterfaceStyle`; `expo-system-ui` applies it on Android' if expo else 'iOS `UIUserInterfaceStyle`, Android `AppTheme` parent'}).
 Navigation (headers, tab bar, drawer), the status bar and toasts follow the active palette.
 
+## Assets and SVG
+
+`.svg` files import as components (`react-native-svg` + `react-native-svg-transformer` in `metro.config.js`;
+typed by `src/types/svg.d.ts`; Jest maps them to `jest/svgMock.tsx`):
+`import CartIcon from '@/assets/icons/cart.svg'` then `<CartIcon width={{ms(24)}} height={{ms(24)}} color={{colors.text.primary}} />`.
+- `src/assets/icons/` (kebab-case `.svg`), `src/assets/illustrations/` (`.svg`), `src/assets/images/` (PNG/JPG with
+  `@2x`/`@3x`). An asset used by one feature only may live in `features/<f>/assets/`. Create a folder with its first file.
+- `color` themes an icon only where its fill/stroke is `currentColor`; multi-colour artwork keeps its own colours.
+- Remote or API-supplied SVGs: `SvgUri` / `SvgXml` from `react-native-svg`, never downloaded into the app.
+
+## Fonts
+
+One place: `core/theme/fonts.ts`. `FONT_FAMILIES` maps `regular|medium|semibold|bold` to a family; `undefined` = system
+font (the default until a design supplies fonts). Styles use `typography.weight.<w>` (or `fontStyle(w)`) plus
+`typography.size.*`, never a raw `fontFamily`/`fontWeight`: a custom family carries its weight (Android ignores `fontWeight` for it).
+Adding a font: files in `src/assets/fonts/`, one per weight, file name = PostScript name (`Inter-SemiBold.ttf`; iOS
+resolves the PostScript name, Android the file name), then set `FONT_FAMILIES`
+{"and register each file in `core/theme/fontAssets.ts`. `useAppFonts` loads them (expo-font) and AppProviders renders the app only once they are ready; a failed load is logged and falls back to the system font." if expo else "and run `npm run fonts:link` (react-native-asset, paths from `react-native.config.js`), then rebuild: fonts are native, ready at launch. Remove a font: delete the file and run `npm run fonts:link` again."}
+
 Launch: while the stored session is read (one keychain read) the navigator renders nothing over the native splash/window
 background. Add a splash-screen library only if a design defines a branded launch.
 
@@ -534,6 +561,20 @@ def ensure_worklets_plugin(bp: dict, project: Path, notes: list[str]) -> None:
     notes.append("babel.config.js: added react-native-worklets/plugin (restart Metro with --reset-cache)")
 
 
+def check_svg_config(project: Path, notes: list[str]) -> None:
+    """SVG-as-component needs the Metro transformer and a Jest mapping. Existing (non-stock) configs are never
+    rewritten: report what to add instead."""
+    metro, jest = project / "metro.config.js", project / "jest.config.js"
+    if metro.is_file() and "react-native-svg-transformer" not in metro.read_text(encoding="utf-8"):
+        notes.append("metro.config.js: add react-native-svg-transformer (babelTransformerPath; move 'svg' from assetExts "
+                     "to sourceExts), see the skill's assets/templates/runtime-*/metro.config.js")
+    if jest.is_file() and "svgMock" not in jest.read_text(encoding="utf-8"):
+        notes.append("jest.config.js: map '\\\\.svg$' to '<rootDir>/jest/svgMock.tsx' as the FIRST moduleNameMapper entry")
+    rn_config = project / "react-native.config.js"
+    if (project / "ios").is_dir() and rn_config.is_file() and "assets/fonts" not in rn_config.read_text(encoding="utf-8"):
+        notes.append("react-native.config.js: add assets: ['./src/assets/fonts/'] so `npm run fonts:link` links custom fonts")
+
+
 def configure(bp: dict, project: Path, notes: list[str]) -> None:
     runtime, nav = bp["runtime"], bp["navigation"]
 
@@ -591,6 +632,8 @@ def configure(bp: dict, project: Path, notes: list[str]) -> None:
     scripts.setdefault("typecheck", typecheck)
     scripts.setdefault("lint", "eslint .")
     scripts.setdefault("test", "jest")
+    if runtime == "cli":
+        scripts.setdefault("fonts:link", "react-native-asset")  # copies src/assets/fonts into ios/ and android/
     if pkg:
         pkg_path.write_text(json.dumps(pkg, indent=2) + "\n", encoding="utf-8")
 
@@ -702,16 +745,17 @@ def package_manager(project: Path) -> tuple[str, str]:
 def install_hint(bp: dict, project: Path) -> list[str]:
     common = ["react-native-screens", "react-native-safe-area-context", "axios", "@tanstack/react-query", "zustand",
               "react-native-toast-message", "@react-native-firebase/app", "@react-native-firebase/crashlytics",
-              "@react-native-firebase/analytics"]
+              "@react-native-firebase/analytics", "react-native-svg"]
     add, add_dev = package_manager(project)
     pkg_path = project / "package.json"
     pkg = json.loads(pkg_path.read_text(encoding="utf-8")) if pkg_path.exists() else {}
     # Dev tooling at the newest majors the RN/Expo toolchain supports (see references/quality.md, Dependency currency).
     # RNTL 14 renders with `test-renderer`, so react-test-renderer is no longer needed.
-    tooling = ["eslint@^9", "jest@^30", "@types/jest@^30", "@testing-library/react-native@^14", "test-renderer"]
+    tooling = ["eslint@^9", "jest@^30", "@types/jest@^30", "@testing-library/react-native@^14", "test-renderer",
+               "react-native-svg-transformer"]
     if bp["runtime"] == "expo":
         # react-dom pins the web peer to the SDK's React; otherwise npm pulls a newer one (ERESOLVE).
-        deps = nav_packages(bp) + common + ["expo-secure-store", "expo-build-properties", "expo-system-ui", "react-dom"]
+        deps = nav_packages(bp) + common + ["expo-secure-store", "expo-build-properties", "expo-system-ui", "expo-font", "expo-asset", "react-dom"]
         # `expo install -- --save-dev` still saves SDK-mapped packages as dependencies: use the package manager,
         # pinned to the SDK major, then `npx expo install --fix` (also corrects template patch drift).
         expo_ver = pkg.get("dependencies", {}).get("expo", "")
@@ -721,7 +765,7 @@ def install_hint(bp: dict, project: Path) -> list[str]:
         dev = [f"jest-expo{pin}", f"eslint-config-expo{pin}", *tooling]
         return [f"npx expo install {' '.join(deps)}", f"{add_dev} {' '.join(dev)}", "npx expo install --fix", native_step(project)]
     deps = nav_packages(bp) + common + ["react-native-keychain"]
-    dev = [*tooling, "prettier@^3", "babel-plugin-module-resolver"]
+    dev = [*tooling, "prettier@^3", "babel-plugin-module-resolver", "react-native-asset"]
     steps = [f"{add} {' '.join(deps)}", f"{add_dev} {' '.join(dev)}"]
     stale = [p for p in ("react-test-renderer", "@types/react-test-renderer") if p in pkg.get("devDependencies", {})]
     if stale:
@@ -756,6 +800,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
     if args.configure:
         configure(bp, project, notes)
     ensure_worklets_plugin(bp, project, notes)
+    check_svg_config(project, notes)
     w = Writer(project, args.refresh)
     copy_templates(bp, w)
     gen_features(bp, w)
@@ -913,6 +958,15 @@ def cmd_mark(args: argparse.Namespace) -> int:
     if args.phase not in PHASES:
         print(f"FAIL: phase must be one of {PHASES}")
         return 1
+    if args.phase == "components":
+        project = Path(args.project).resolve()
+        if not components.selected_ids(load_state(project)):
+            print("FAIL: no screens selected: `scaffold.py screens`, let the user choose, then `scaffold.py select`")
+            return 1
+        left = components.unfinished_for_mark(project)
+        if left:
+            print("FAIL: selected screens still placeholders: " + ", ".join(left))
+            return 1
     nxt = mark(Path(args.project).resolve(), args.phase)
     print(f"next phase: {nxt or 'none (all done)'}")
     return 0
@@ -922,7 +976,12 @@ def cmd_status(args: argparse.Namespace) -> int:
     project = Path(args.project).resolve()
     state = load_state(project)
     print(f"done: {', '.join(state['done']) or 'none'}")
-    print(f"next phase: {next_phase(project, state) or 'none (all done)'}")
+    nxt = next_phase(project, state)
+    print(f"next phase: {nxt or 'none (all done)'}")
+    bp_path = project / STATE_DIR / "blueprint.json"
+    if bp_path.is_file() and "generate" in state["done"] and json.loads(bp_path.read_text(encoding="utf-8")).get("mode") != "brd-only":
+        bp = json.loads(bp_path.read_text(encoding="utf-8"))
+        components.print_progress(bp, state)
     return 0
 
 
@@ -943,6 +1002,19 @@ def main() -> int:
     nat.add_argument("blueprint")
     nat.add_argument("project")
     nat.set_defaults(func=cmd_native)
+    scr = sub.add_parser("screens")
+    scr.add_argument("project")
+    scr.set_defaults(func=lambda a: components.cmd_screens(Path(a.project).resolve()))
+    sel = sub.add_parser("select")
+    sel.add_argument("project")
+    sel.add_argument("names", nargs="*")
+    sel.add_argument("--all", action="store_true", dest="select_all")
+    sel.add_argument("--authorise-inferred", action="store_true")
+    sel.set_defaults(func=lambda a: components.cmd_select(Path(a.project).resolve(), a.names, a.select_all, a.authorise_inferred))
+    imp = sub.add_parser("implemented")
+    imp.add_argument("project")
+    imp.add_argument("names", nargs="+")
+    imp.set_defaults(func=lambda a: components.cmd_implemented(Path(a.project).resolve(), a.names))
     st = sub.add_parser("status")
     st.add_argument("project")
     st.set_defaults(func=cmd_status)
