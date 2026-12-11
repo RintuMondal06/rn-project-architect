@@ -14,20 +14,37 @@ import re
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # keep the skill folder free of __pycache__
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from blueprint import FLOWS, build_layout, containers_of, expo_route_file, leaves_with_chain, route_name  # noqa: E402
+from scaffold import strip_jsonc, unused_layout_packages  # noqa: E402
+
 STATE_DIR = ".rn-architect"
 IMPORT_RE = re.compile(r"""(?:from|import)\s+['"]([^'"]+)['"]""")
-API_RE = re.compile(r"\bfetch\s*\(|\baxios\b|XMLHttpRequest|react-query|@tanstack/")
-API_DEPS = ("axios", "@tanstack/react-query", "react-query", "swr", "@apollo/client", "urql")
+# Raw transport belongs to core/api only; features call apiClient.
+RAW_HTTP_RE = re.compile(r"\bfetch\s*\(|\baxios\b|XMLHttpRequest")
+FOUNDATION = [
+    "src/core/config/env.ts", "src/core/api/httpClient.ts", "src/core/api/apiClient.ts", "src/core/api/queryClient.ts",
+    "src/core/errors/ErrorBoundary.tsx", "src/core/feedback/toast.ts", "src/core/session/sessionStore.ts",
+    "src/core/storage/secureStorage.ts", "src/core/providers/AppProviders.tsx", "src/core/api/tokenRefresh.ts",
+    "src/core/theme/useTheme.ts", "src/core/theme/palettes.ts", "src/core/monitoring/monitoring.ts",
+    "firebase.json", "jest.config.js", "jest.setup.ts",
+]
+FOUNDATION_DEPS = [
+    "axios", "zustand", "@tanstack/react-query", "react-native-toast-message", "react-native-safe-area-context",
+    "@react-native-firebase/app", "@react-native-firebase/crashlytics", "@react-native-firebase/analytics",
+]
 
 
-def kebab(name: str) -> str:
-    name = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1-\2", name)
-    return re.sub(r"([a-z0-9])([A-Z])", r"\1-\2", name).lower()
-
-
-def strip_jsonc(raw: str) -> str:
-    raw = re.sub(r'("(?:\\.|[^"\\])*")|/\*[\s\S]*?\*/|//[^\n]*', lambda m: m.group(1) or "", raw)
-    return re.sub(r",(\s*[}\]])", r"\1", raw)
+def navigator_routes(bp: dict) -> set[str]:
+    """Routes that wrap screens: tab/drawer containers and multi-screen stacks inside them."""
+    names: set[str] = set()
+    for flow in FLOWS:
+        layout = build_layout(bp, flow)
+        if layout is not None:
+            names |= {c.route for c in containers_of(layout)}
+            names |= {leaf.route for _, leaf in leaves_with_chain(layout) if leaf.is_stack}
+    return names
 
 
 def classify(rel: Path) -> tuple[str, str | None]:
@@ -103,8 +120,14 @@ def main() -> int:
     src = root / "src"
     check(src.is_dir(), "src/ missing")
 
-    for dep in API_DEPS:
-        check(dep not in deps, f"backend/server-state dependency present (out of scope): {dep}")
+    for rel in FOUNDATION:
+        check((root / rel).is_file(), f"foundation file missing: {rel}")
+    expo_app = "expo" in deps
+    for dep in FOUNDATION_DEPS + (["expo-system-ui"] if expo_app else []):
+        check(dep in deps, f"foundation dependency not installed: {dep}")
+    scripts = pkg.get("scripts", {})
+    for name in ("typecheck", "lint", "test"):
+        check(name in scripts, f"package.json script missing: {name}")
 
     bp_path = root / STATE_DIR / "blueprint.json"
     bp: dict = {}
@@ -124,15 +147,20 @@ def main() -> int:
     if mode != "brd-only":
         docs.append("DESIGN_SYSTEM.md")
     for d in docs:
-        check((root / d).is_file(), f"missing doc: {d}")
+        if check((root / d).is_file(), f"missing doc: {d}"):
+            leak = re.search(r"\b(?:Container|Leaf)\(|^None$", (root / d).read_text(encoding="utf-8", errors="replace"), re.M)
+            check(leak is None, f"{d}: generator output leaked into the document ({leak.group(0) if leak else ''})")
 
     screens = bp.get("screens", [])
+    route_base: Path | None = None
     if screens and src.is_dir():
         for s in screens:
             f = src / "features" / s["feature"] / "screens" / f"{s['component']}.tsx"
             check(f.is_file(), f"{s['id']}: screen file missing ({f.relative_to(root)})")
 
-        route_names = {s["component"][:-6] for s in screens}
+        for package in unused_layout_packages(bp, deps) if navigation else []:
+            warns.append(f"installed for a tab/drawer layout the blueprint does not have: {package}")
+        route_names = {route_name(s) for s in screens} | navigator_routes(bp)
         if navigation == "react-navigation":
             nav_file = src / "navigation" / "RootNavigator.tsx"
             if check(nav_file.is_file(), "src/navigation/RootNavigator.tsx missing"):
@@ -143,48 +171,50 @@ def main() -> int:
                     check(False, f"route without blueprint screen: {orphan}")
             check((src / "navigation" / "types.ts").is_file(), "src/navigation/types.ts missing")
         elif navigation == "expo-router":
-            base = next((p for p in (src / "app", root / "app") if p.is_dir()), None)
-            if check(base is not None, "Expo Router route directory missing"):
-                expected = {(f"({s['flow']})", kebab(s["component"][:-6]) + ".tsx") for s in screens}
+            route_base = next((p for p in (src / "app", root / "app") if p.is_dir()), None)
+            if check(route_base is not None, "Expo Router route directory missing"):
+                expected = {expo_route_file(bp, s) for s in screens}
                 found = {
-                    (p.parent.name, p.name)
-                    for p in base.rglob("*.tsx")
-                    if p.parent.name in ("(public)", "(app)") and not p.name.startswith("_")
+                    p.relative_to(route_base).as_posix()
+                    for p in route_base.rglob("*.tsx")
+                    if p.relative_to(route_base).parts[0] in ("(public)", "(app)") and not p.name.startswith("_")
                 }
-                for group, name in sorted(expected - found):
-                    check(False, f"route file missing: {group}/{name}")
-                for group, name in sorted(found - expected):
-                    check(False, f"route file without blueprint screen: {group}/{name}")
+                for name in sorted(expected - found):
+                    check(False, f"route file missing: {name}")
+                for name in sorted(found - expected):
+                    check(False, f"route file without blueprint screen: {name}")
 
     if src.is_dir():
-        ts_files = [p for p in src.rglob("*") if p.suffix in (".ts", ".tsx")]
-        for file in ts_files:
-            rel = file.relative_to(src)
-            layer, feature = classify(rel)
-            text = file.read_text(encoding="utf-8", errors="replace")
-            if layer != "core" or rel.parts[:2] != ("core", "network"):
-                if API_RE.search(text):
-                    check(False, f"API/network usage outside core/network (out of scope): {rel}")
-            for spec in IMPORT_RE.findall(text):
-                target = resolve_import(spec, file, src)
-                if target is None:
-                    continue
-                t_layer, t_feature = classify(target)
-                if layer in ("core", "shared") and t_layer in ("features", "navigation", "app"):
-                    check(False, f"layer violation: {rel} imports {spec}")
-                elif layer == "features":
-                    if t_layer in ("navigation", "app"):
+        # Expo Router may live in a root-level app/ folder: check it as the `app` layer too.
+        roots = [(src, None)] + ([(route_base, "app")] if route_base is not None and src not in route_base.parents else [])
+        for base, forced_layer in roots:
+            for file in (p for p in base.rglob("*") if p.suffix in (".ts", ".tsx")):
+                rel = file.relative_to(base)
+                layer, feature = (forced_layer, None) if forced_layer else classify(rel)
+                text = file.read_text(encoding="utf-8", errors="replace")
+                is_test = "__tests__" in rel.parts or ".test." in file.name
+                if not is_test and rel.parts[:2] != ("core", "api") and RAW_HTTP_RE.search(text):
+                    check(False, f"raw HTTP outside core/api (use apiClient): {rel}")
+                for spec in IMPORT_RE.findall(text):
+                    target = resolve_import(spec, file, src)
+                    if target is None:
+                        continue
+                    t_layer, t_feature = classify(target)
+                    if layer in ("core", "shared") and t_layer in ("features", "navigation", "app"):
                         check(False, f"layer violation: {rel} imports {spec}")
-                    elif t_layer == "features" and t_feature != feature and len(target.parts) > 2 and target.parts[2] != "index":
-                        check(False, f"feature deep import: {rel} imports {spec} (use the feature index)")
+                    elif layer == "features":
+                        if t_layer in ("navigation", "app"):
+                            check(False, f"layer violation: {rel} imports {spec}")
+                        elif t_layer == "features" and t_feature != feature and len(target.parts) > 2 and target.parts[2] != "index":
+                            check(False, f"feature deep import: {rel} imports {spec} (use the feature index)")
 
-        if mode == "brd-only":
-            for s in screens:
-                f = src / "features" / s["feature"] / "screens" / f"{s['component']}.tsx"
-                if f.is_file():
-                    text = f.read_text(encoding="utf-8", errors="replace")
-                    if s.get("ui") != "implemented" and (re.search(r"return\s*\(?\s*<", text) or "StyleSheet" in text):
-                        check(False, f"BRD-only placeholder contains UI: {f.relative_to(root)}")
+        # Placeholders (no approved design, ui != implemented) must not invent UI, in every mode.
+        for s in screens:
+            f = src / "features" / s["feature"] / "screens" / f"{s['component']}.tsx"
+            if f.is_file() and s.get("ui", "placeholder") != "implemented":
+                text = f.read_text(encoding="utf-8", errors="replace")
+                if re.search(r"return\s*\(?\s*<", text) or "StyleSheet" in text:
+                    check(False, f"placeholder screen contains UI (set ui: implemented only from a design): {f.relative_to(root)}")
 
     status = "FAIL" if fails else "PASS"
     if args.json:

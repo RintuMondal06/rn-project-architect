@@ -1,54 +1,51 @@
 ---
 name: rn-project-architect
-description: Scaffold a React Native (Expo or CLI) foundation from a BRD and optional Figma design - feature-first structure, typed navigation, named screens, design tokens, validation. Use when starting a new RN app or establishing its foundation from requirements or Figma. Not for backend/API integration; BRD-only mode never designs UI.
-compatibility: Needs repo file access, a terminal and python3. Figma connector optional (exported frames also work).
+description: Create an enterprise-grade React Native (Expo or CLI) project foundation from a BRD and optional Figma - every BRD screen with typed stack/tab/drawer navigation, axios API layer with token refresh, state management (TanStack Query + Zustand), secure session, light/dark theme, Firebase Crashlytics + Analytics, toast, error boundary, tests, CI, ARCHITECTURE.md; UI built from Figma when provided. Use when starting a new RN app or establishing its foundation from requirements or design. Asks whether Figma exists and which runtime to use (with a recommendation) before building.
+compatibility: Needs repo file access, a terminal, node and python3. Figma connector optional (exported frames also work).
 metadata:
   author: Abhijit
-  version: "2.0.0"
+  version: "3.1.0"
 ---
 
 # RN Project Architect
 
-Scaffold a production-minded RN foundation from a BRD (+ optional Figma). Scripts and templates do the mechanical work; you do the analysis and the design-driven UI.
+Build a scalable, maintainable RN foundation from a BRD (+ optional Figma). Scripts and templates do the mechanical work; you do the analysis, the two decisions with the user, and design-driven UI.
 
 ## Hard rules
 
-1. **BRD-only = no UI.** Screens are named placeholders (`return null` + TODO). No invented layout, copy, colours, headers, tabs or icons. Navigation is a native stack with `headerShown: false`; tabs/drawer only if the BRD specifies them.
-2. **Figma mode order: tokens -> common components -> feature components -> screens.** Never build screen by screen. Partial Figma: build only screens with design evidence (frame covers every BRD-required state); the rest stay placeholders.
-3. **No backend.** No endpoints, API services/hooks, models or auth calls. Unconnected transport boundary only if asked.
-4. Feature-first modular monolith, no extra layers or packages (`references/architecture.md`).
-5. TypeScript strict, typed routes, secure defaults. Existing project: keep its conventions; never overwrite or delete without approval.
-6. Report each check as passed / failed / not run / blocked. Never claim an unrun check passed.
-
-## Modes (pick automatically, do not ask)
-
-BRD-only (no design source) | Figma (every in-scope screen designed) | Partial Figma.
+1. **Ask, then build.** After reading the BRD, ask in one message (skip what the user already said): (a) is there a Figma design (link or exports)? (b) runtime: show your recommendation with a one-line BRD-based reason, let the user choose Expo or bare CLI. Do not create the project before both are answered.
+2. **BRD-only = no invented UI.** Screens are typed placeholders (`return null` + TODO). No invented layout, copy, colours, headers or icons. Tabs/drawer only when the BRD or Figma shows them (`layout`, `references/brd-analysis.md`): labels only, no icons (exception: the drawer keeps its default header with the menu button, so it stays reachable); otherwise native stacks.
+3. **Figma order: tokens -> common components -> feature components -> screens.** Partial Figma: only screens whose frame covers every BRD-required state get UI.
+4. **API: infrastructure yes, endpoints only from a contract.** The core API layer, query client and session are generated. Feature endpoints only from a provided API spec; never invent URLs, payloads or auth calls.
+5. **No over-engineering.** Feature-first modular monolith; no DI, repositories, use-case layers or empty folders (`references/architecture.md`). Add a dependency only for a current need.
+6. TypeScript strict, typed routes, secure defaults. Existing project: keep its conventions; never overwrite or delete without approval.
+7. Report each check as passed / failed / not run / blocked. Never claim an unrun check passed.
 
 ## Phases
 
-Resume: if `.rn-architect/state.json` exists, run `python3 scripts/scaffold.py mark <proj> inspect` to see the next phase and continue there. After each phase run `scaffold.py mark <proj> <phase>`.
+Resume: if `.rn-architect/state.json` exists, run `python3 scripts/scaffold.py status <proj>` and continue at the next phase. After each phase run `scaffold.py mark <proj> <phase>`.
 
-1. **inspect** - greenfield or existing? package manager, runtime, navigation, lint/test. Ask only if a missing choice blocks work.
-2. **blueprint** - extract the BRD into `.rn-architect/blueprint.json` (`references/brd-analysis.md`, schema in `examples/blueprint.sample.json`). Afterwards do not re-read the raw BRD.
-3. **design** (Figma only) - `references/figma-to-code.md`; outputs `design/tokens.json` and `design/inventory.json`.
-4. **project** - pick runtime + navigation (`references/architecture.md`); create the app (`npx create-expo-app@latest` or the RN CLI template). For Expo Router remove template example routes first.
-5. **generate** - `python3 scripts/scaffold.py generate <blueprint> <proj> [--configure]` (`--configure` for greenfield only). Install the packages it prints (`npx expo install ...`, never hand-pinned versions). Wire the app entry to `src/app/App.tsx` (React Navigation) or `expo-router/entry`.
-6. **components** (Figma only) - tokens -> common -> feature -> screens, filling the generated stubs. Set `ui: "implemented"` in the blueprint per finished screen.
-7. **docs** - write `README.md` and `ARCHITECTURE.md` (<= 40 lines each; include dependency reasons and token status). Add `DESIGN_SYSTEM.md` in Figma modes. Inventory, navigation map, traceability and assumptions are generated: `scaffold.py generate --refresh`.
-8. **validate** - `references/quality.md`. Final report <= 15 lines.
+1. **inspect** - greenfield or existing? package manager, runtime, navigation, lint/test.
+2. **blueprint** - BRD -> `.rn-architect/blueprint.json` (`references/brd-analysis.md`, schema `examples/blueprint.sample.json`), including the tab/drawer/mixed `layout` when the BRD names one. Afterwards do not re-read the raw BRD.
+3. **decide** - ask rule 1's questions (`references/architecture.md` has the recommendation rules). Record runtime, navigation and mode (`brd-only` | `figma` | `partial-figma`) in the blueprint.
+4. **design** (Figma only) - `references/figma-to-code.md` -> `design/tokens.json`, `design/inventory.json`.
+5. **project** - greenfield: `npx create-expo-app@latest <name> --template blank-typescript` or `npx @react-native-community/cli@latest init <Name>`.
+6. **generate** - `python3 scripts/scaffold.py generate <blueprint> <proj> --configure` (`--configure` greenfield only: wires entry, tsconfig, babel/jest/eslint). Run every `install:` line it prints, in order (the last ones run `scaffold.py native`: Firebase native wiring, guarded so the app runs before the Firebase files exist; adding the files later needs only a rebuild). On ERESOLVE, pin the conflicting peer to the project's React version; never `--force`/`--legacy-peer-deps`.
+7. **components** (Figma only) - fill the stubs in rule 3 order; set `ui: "implemented"` per finished screen.
+8. **docs** - `ARCHITECTURE.md`, `README.md` and `docs/` are generated; review them, add decisions specific to this app. Figma modes: add `DESIGN_SYSTEM.md`. After blueprint edits: `scaffold.py generate --refresh`.
+9. **validate** - `references/quality.md` ladder. Final report <= 15 lines.
 
 ## Load on demand
 
 | Need | File |
 |---|---|
-| Runtime/navigation choice, structure, dependency rules | `references/architecture.md` |
+| Runtime recommendation, structure, state, dependency rules | `references/architecture.md` |
 | Reading the BRD, blueprint fields, placeholder rules | `references/brd-analysis.md` |
 | Any Figma input | `references/figma-to-code.md` |
-| Security, validation ladder, report | `references/quality.md` |
+| Security, API scope, validation ladder, report | `references/quality.md` |
 
 ## Token rules
 
 - Never paste the BRD or generated files into the conversation; convert the BRD to a temp text file and grep or read it in sections.
 - Templates in `assets/templates/` are copied by the script, not read.
-- Do not ask about things the BRD or repo already answers; record low-risk assumptions in the blueprint (`assumptions`).
-- Do not add dependencies, folders or abstractions without a current need.
+- Do not ask about anything the BRD or repo already answers; record low-risk assumptions in the blueprint (`assumptions`).

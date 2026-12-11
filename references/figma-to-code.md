@@ -27,7 +27,7 @@ Precedence: BRD wins for rules/roles/data; Figma wins for visuals and demonstrat
 3. **Fonts and assets**: load fonts before first render (hold the splash screen until ready); icons/illustrations as SVG via `react-native-svg` (or PNG @1x/2x/3x), named from Figma layers.
 4. **Common components** (only patterns used across features): text wrapper, button variants, input/field, screen container (safe area), header, card/divider/badge, dialog/toast host.
 5. **Feature components** inside the owning feature, built from shared primitives; shared primitives never import features.
-6. **Screens**: compose only; replace the generated stub, keep the same file and export name. Local interactions only when design/BRD supports them; data-dependent actions stay inert. Label any sample content as sample.
+6. **Screens**: compose only; replace the generated stub, keep the same file, export name and props type. Use `showToast`/`ErrorBoundary` from `core`, not new ones. Local interactions only when design/BRD supports them; data-dependent actions stay inert. Label any sample content as sample.
 
 Partial Figma: undesigned screens keep their `return null` stubs unless the user authorises inferred UI.
 

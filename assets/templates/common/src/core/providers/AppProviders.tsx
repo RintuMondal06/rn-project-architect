@@ -1,7 +1,49 @@
-import type { ReactNode } from 'react';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { useEffect, useState, type ReactNode } from 'react';
+import { StatusBar } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { SessionProvider } from '@/core/session/SessionContext';
+import { createQueryClient, subscribeAppFocus } from '@/core/api/queryClient';
+import { ErrorBoundary } from '@/core/errors/ErrorBoundary';
+import { installGlobalErrorHandler } from '@/core/errors/globalErrorHandler';
+import { ToastHost } from '@/core/feedback/toast';
+import { initMonitoring } from '@/core/monitoring/monitoring';
+import { useSessionStore } from '@/core/session/sessionStore';
+import { useTheme } from '@/core/theme/useTheme';
 
-export const AppProviders = ({ children }: { children: ReactNode }) => (
-  <SessionProvider>{children}</SessionProvider>
-);
+/** Restore the session at startup; drop cached server data on every sign-out and sign-in (user switch included). */
+const useSessionLifecycle = (queryClient: QueryClient) => {
+  useEffect(() => {
+    useSessionStore.getState().hydrate();
+    return useSessionStore.subscribe((state, previous) => {
+      if (state.version !== previous.version) queryClient.clear();
+    });
+  }, [queryClient]);
+};
+
+const useAppServices = () => {
+  useEffect(() => {
+    initMonitoring();
+    installGlobalErrorHandler();
+  }, []);
+  useEffect(subscribeAppFocus, []);
+};
+
+export const AppProviders = ({ children }: { children: ReactNode }) => {
+  const [queryClient] = useState(createQueryClient);
+  const { scheme } = useTheme();
+  useAppServices();
+  useSessionLifecycle(queryClient);
+
+  return (
+    <ErrorBoundary>
+      <SafeAreaProvider>
+        <QueryClientProvider client={queryClient}>
+          <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
+          {children}
+          <ToastHost />
+        </QueryClientProvider>
+      </SafeAreaProvider>
+    </ErrorBoundary>
+  );
+};

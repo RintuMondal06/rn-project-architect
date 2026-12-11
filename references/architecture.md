@@ -1,65 +1,66 @@
 # Architecture
 
-## Selection (first match wins)
+## Runtime: recommend, then let the user decide
 
-1. Existing project: keep its runtime, router and conventions. No Expo<->CLI migration without approval.
-2. Explicit user choice.
-3. BRD/native needs.
-4. Greenfield default: **Expo**. Choose CLI only when native project ownership or an unsupported native module is genuinely required (never "because it scales").
+Existing project: keep its runtime, router and conventions (no Expo<->CLI migration without approval). Greenfield: ask, leading with a recommendation and a one-line reason from the BRD.
 
-| Runtime | Navigation default |
+| Recommend | When |
 |---|---|
-| Expo | Expo Router (`expo-router`), unless the user or repo prefers React Navigation |
-| CLI | React Navigation (native-stack) |
+| **Expo** (default) | Standard app needs (auth, lists, forms, camera, push, maps, payments with config plugins); small/medium team; OTA updates and EAS builds wanted |
+| **Bare CLI** | Brownfield/native host app, native SDKs without config plugins, custom native build pipeline the team must own, platform-team mandate |
 
-One navigation system per app. Verify versions with `npx expo install --check` / `expo-doctor` or installed peer deps; never pin versions from memory. Expo Go may not run native modules: check for a development build.
+Example question: "Figma: do you have a design (link or exported frames)? Runtime: I recommend **Expo** - the BRD needs only standard modules and EAS/OTA saves build effort. Choose Expo or bare React Native CLI?"
 
-## Layout
+Navigation: Expo -> Expo Router (React Navigation if the user prefers); CLI -> React Navigation (native stack + bottom-tabs/drawer from the blueprint `layout`). One navigation system per app. Never pin versions from memory: `npx expo install` / `npx expo install --check`.
+
+## Layout (generated)
 
 ```text
 src/
-  app/            # Expo Router: route files only (thin re-exports) | React Navigation: App.tsx root
-  core/           # config, theme (tokens, scale), logging, storage, session, providers
-  shared/         # feature-agnostic components, hooks, utils (create only when used)
-  features/<name>/{screens,components,hooks,state}/ + index.ts (public API)
-  navigation/     # React Navigation only: types.ts, RootNavigator.tsx
+  app/            Expo Router routes (thin adapters) | React Navigation App.tsx
+  navigation/     React Navigation only: types.ts, RootNavigator.tsx
+  core/           config, api, session, storage, feedback (toast), errors, logging, monitoring, theme, providers
+  shared/         feature-agnostic components/hooks/utils (create on second real use)
+  features/<f>/   screens/ components/ hooks/ api/ state/ + index.ts (public API)
 ```
 
-Create folders only when they hold files. Expo Router route files re-export screens from `features/`.
+Create feature subfolders only when they hold files. Screens get route params as typed props (routes adapt them) and navigate with the router's hook: Expo Router `useRouter()` (typed routes), React Navigation `useNavigation()` (typed by the global `RootParamList`).
 
-## Dependency rules (enforced by `eslint.boundaries.js` and `validate_project.py`)
+## Dependency rules (ESLint `eslint.boundaries.js` + `validate_project.py`)
 
-- `core` imports nothing from `features`, `navigation`, `app`.
-- `shared` imports only `core`.
-- `features/x` imports `core`, `shared`, and other features only via their `index.ts`; never `navigation`/`app`. Use relative imports inside a feature.
-- No circular dependencies.
+- `core` and `shared` import nothing from `features`, `navigation`, `app`.
+- Features import other features only via their `index.ts`; relative imports inside a feature; never `navigation`/`app`.
+- Raw HTTP (`fetch`, axios) only inside `core/api`.
+
+## State and data (generated defaults)
+
+| Concern | Where |
+|---|---|
+| Server state | TanStack Query (`core/api/queryClient.ts`); feature hooks in `features/<f>/hooks` |
+| HTTP | axios: `core/api/httpClient.ts` (interceptors: bearer token, `ApiError`, timeout; 401 -> one shared refresh -> retry once; sign out only when the refresh is refused, never when offline), `tokenRefresh.ts` (`POST refreshPath {refreshToken}`; adjust only `parseTokens` to the contract), `apiClient.ts` (wiring) |
+| Client state | Component state first; Zustand store in `features/<f>/state` when shared across screens |
+| Persistence | `secureStorage` for tokens; add MMKV/AsyncStorage + Zustand `persist` only when non-sensitive data must survive restarts |
+| Session | `core/session/sessionStore.ts` (`unknown/signedOut/signedIn`) drives the auth/app flows |
+| Errors / feedback | `ErrorBoundary` at the root; `showToast` / `showErrorToast`; failed mutations toast unless `meta.silent` |
+| Theme | `core/theme`: light/dark `palettes.ts`, follows the OS; `APPEARANCE` in `appearance.ts` pins one palette; `useTheme()` / `makeStyles()`; navigation themed too. No in-app toggle unless the BRD asks |
+| Monitoring | `core/monitoring`: Firebase Crashlytics (ErrorBoundary + logger breadcrumbs; uncaught errors via Crashlytics' own handler; release-build Hermes promise rejections via `globalErrorHandler`) + Analytics (screen views from route names; automatic reporting off in `firebase.json`). Never throws, off in `__DEV__`, no-op until the Firebase files exist; `identifyUser(opaqueId)` only |
+
+Never copy server data into Zustand. Validate API responses at the feature boundary (Zod) once a contract exists.
 
 ## Component placement
 
-Feature-specific meaning or data contract -> stays in the feature. Promote to `shared/components` only on a real second use or a stable app-wide primitive. Similar looks alone do not justify sharing. Avoid components with many unrelated props.
-
-## State and data
-
-Local state first; context for stable app-wide concerns (session shell, theme). Add Zustand/Redux Toolkit only for coordinated cross-screen client state or on request. No server-state library until API integration exists (it is out of scope here; note in ARCHITECTURE.md where it will go).
+Feature-specific meaning -> stays in the feature. Promote to `shared/components` on a real second use or a stable app-wide primitive. Similar looks alone do not justify sharing.
 
 ## Defaults (change only on explicit choice)
 
-| Concern | Default |
-|---|---|
-| Styling | `StyleSheet` + semantic tokens + `hs/vs/ms` scaling (`core/theme`) |
-| Forms | none until forms exist; then React Hook Form + Zod |
-| Storage | interface in `core/storage`; MMKV for plain data, platform secure store for secrets |
-| Localization / multi-theme | off unless required |
-| Tests | Jest + RN Testing Library; focused tests, no boilerplate snapshots |
-| Package manager | existing lockfile; else npm |
+Styling: `StyleSheet` + semantic tokens + `hs/vs/ms`. Forms: React Hook Form + Zod when the first form lands. Tests: Jest + RN Testing Library, behaviour tests, no boilerplate snapshots. Package manager: existing lockfile, else npm.
 
 ## Navigation
 
-- Typed route params; pass identifiers, not mutable domain objects.
-- Model auth/role boundary explicitly (public vs app flow). A client guard is UX, not authorization.
-- Do not add tabs, drawer, onboarding or modals the BRD/design does not show.
-- Validate deep links before routing to sensitive screens.
+- Typed params; pass identifiers, not domain objects. Expo Router: required params are dynamic segments.
+- Auth boundary from the session store. A client guard is UX, not authorization.
+- No tabs, drawer, onboarding or modals the BRD/design does not show. Tabs/drawer come from the blueprint `layout` (labels only); screens outside it push above the tabs/drawer.
 
 ## Do not add by default
 
-Clean-Architecture layers per feature, DI container, repository/use-case pairs for placeholders, global store, second styling or navigation system, monorepo tooling for one app, generic one-use abstractions, empty folders. State the concrete problem before adding any abstraction.
+Clean-Architecture layers, DI container, repository/use-case pairs, Redux, a second styling or navigation system, monorepo tooling, i18n/feature flags without a requirement, analytics events beyond screen views, generic one-use abstractions, empty folders.

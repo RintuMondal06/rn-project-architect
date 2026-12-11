@@ -43,7 +43,8 @@ def main() -> int:
         fails.append("description missing or over 1024 characters")
 
     refs = sorted((root / "references").glob("*.md"))
-    required = ["scripts/scaffold.py", "scripts/validate_project.py", "examples/blueprint.sample.json", "assets/templates/common"]
+    required = ["scripts/scaffold.py", "scripts/validate_project.py", "examples/blueprint.sample.json",
+                "assets/templates/common", "assets/templates/runtime-expo", "assets/templates/runtime-cli"]
     fails += [f"missing: {r}" for r in required if not (root / r).exists()]
     fails += [f"SKILL.md does not reference references/{r.name}" for r in refs if f"references/{r.name}" not in content]
     for md in [skill, *refs]:
