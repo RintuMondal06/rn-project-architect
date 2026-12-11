@@ -218,6 +218,11 @@ def check_layout(bp: dict, need) -> None:
         need(not dupes, f"layout {flow}: screens placed twice: {dupes}")
 
 
+def uses_firebase(bp: dict) -> bool:
+    """Firebase Crashlytics + Analytics in the foundation (the user's choice; recorded in the decide phase)."""
+    return bp.get("firebase") is True
+
+
 def check_blueprint(bp: dict) -> list[str]:
     errors: list[str] = []
 
@@ -230,6 +235,8 @@ def check_blueprint(bp: dict) -> list[str]:
     need(bp.get("navigation") in ("expo-router", "react-navigation"), "navigation must be expo-router|react-navigation")
     need(not (bp.get("navigation") == "expo-router" and bp.get("runtime") == "cli"), "expo-router requires runtime expo")
     need(bp.get("mode") in MODES, f"mode must be one of {MODES}")
+    need(isinstance(bp.get("firebase"), bool),
+         'firebase must be true|false: ask the user whether to set up Firebase Crashlytics + Analytics (decide phase)')
     features = {f.get("id") for f in bp.get("features", [])}
     need(bool(features), "at least one feature is required")
     need(all(re.fullmatch(r"[a-z][a-z0-9-]*", str(f)) for f in features), "feature ids must be kebab-case")

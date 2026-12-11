@@ -21,6 +21,7 @@ from components import display_name, is_stub  # noqa: E402
 from scaffold import strip_jsonc, unused_layout_packages  # noqa: E402
 
 STATE_DIR = ".rn-architect"
+NOOP_MARKER = "@rn-architect:monitoring-noop"
 IMPORT_RE = re.compile(r"""(?:from|import)\s+['"]([^'"]+)['"]""")
 # Raw transport belongs to core/api only; features call apiClient.
 RAW_HTTP_RE = re.compile(r"\bfetch\s*\(|\baxios\b|XMLHttpRequest")
@@ -29,12 +30,11 @@ FOUNDATION = [
     "src/core/errors/ErrorBoundary.tsx", "src/core/feedback/toast.ts", "src/core/session/sessionStore.ts",
     "src/core/storage/secureStorage.ts", "src/core/providers/AppProviders.tsx", "src/core/api/tokenRefresh.ts",
     "src/core/theme/useTheme.ts", "src/core/theme/palettes.ts", "src/core/monitoring/monitoring.ts",
-    "firebase.json", "jest.config.js", "jest.setup.ts", "metro.config.js", "src/types/svg.d.ts", "jest/svgMock.tsx",
+    "jest.config.js", "jest.setup.ts", "metro.config.js", "src/types/svg.d.ts", "jest/svgMock.tsx",
     "src/core/theme/fonts.ts", "src/core/theme/useAppFonts.ts",
 ]
 FOUNDATION_DEPS = [
     "axios", "zustand", "@tanstack/react-query", "react-native-toast-message", "react-native-safe-area-context",
-    "@react-native-firebase/app", "@react-native-firebase/crashlytics", "@react-native-firebase/analytics",
     "react-native-svg", "react-native-svg-transformer",
 ]
 
@@ -162,6 +162,25 @@ def main() -> int:
 
     mode = args.mode or bp.get("mode", "brd-only")
     navigation = bp.get("navigation")
+
+    # Firebase is the user's choice (blueprint `firebase`); monitoring keeps one API either way.
+    rnfb = ["@react-native-firebase/app", "@react-native-firebase/crashlytics", "@react-native-firebase/analytics"]
+    monitoring_text = "".join(
+        f.read_text(encoding="utf-8", errors="replace") for f in (src / "core" / "monitoring").glob("*.ts")
+    ) if (src / "core" / "monitoring").is_dir() else ""
+    if bp and not isinstance(bp.get("firebase"), bool):
+        warns.append("blueprint has no `firebase` choice (true|false): Firebase checks skipped")
+    elif bp.get("firebase") is True:
+        check((root / "firebase.json").is_file(), "foundation file missing: firebase.json")
+        for dep in rnfb:
+            check(dep in deps, f"foundation dependency not installed: {dep}")
+        check(NOOP_MARKER not in monitoring_text,
+              "firebase: true but core/monitoring is still the no-op version (run scaffold.py generate --refresh)")
+    elif bp.get("firebase") is False:
+        installed = [d for d in rnfb if d in deps]
+        if installed:
+            warns.append("firebase: false but installed (uninstall unless used): " + ", ".join(installed))
+        check("@react-native-firebase" not in monitoring_text, "firebase: false but core/monitoring imports Firebase")
 
     docs = ["README.md", "ARCHITECTURE.md", "docs/SCREEN_INVENTORY.md", "docs/NAVIGATION_MAP.md",
             "docs/REQUIREMENT_TRACEABILITY.md", "docs/ASSUMPTIONS.md"]

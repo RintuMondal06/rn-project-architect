@@ -43,7 +43,7 @@ Create feature subfolders only when they hold files. Screens get route params as
 | Session | `core/session/sessionStore.ts` (`unknown/signedOut/signedIn`) drives the auth/app flows |
 | Errors / feedback | `ErrorBoundary` at the root; `showToast` / `showErrorToast`; failed mutations toast unless `meta.silent` |
 | Theme | `core/theme`: light/dark `palettes.ts`, follows the OS; `APPEARANCE` in `appearance.ts` pins one palette; `useTheme()` / `makeStyles()`; navigation themed too. No in-app toggle unless the BRD asks |
-| Monitoring | `core/monitoring`: Firebase Crashlytics (ErrorBoundary + logger breadcrumbs; uncaught errors via Crashlytics' own handler; release-build Hermes promise rejections via `globalErrorHandler`) + Analytics (screen views from route names; automatic reporting off in `firebase.json`). Never throws, off in `__DEV__`, no-op until the Firebase files exist; `identifyUser(opaqueId)` only |
+| Monitoring | `core/monitoring` (Firebase only if the user chose it; else the same API as no-ops): Firebase Crashlytics (ErrorBoundary + logger breadcrumbs; uncaught errors via Crashlytics' own handler; release-build Hermes promise rejections via `globalErrorHandler`) + Analytics (screen views from route names; automatic reporting off in `firebase.json`). Never throws, off in `__DEV__`, no-op until the Firebase files exist; `identifyUser(opaqueId)` only |
 
 Never copy server data into Zustand. Validate API responses at the feature boundary (Zod) once a contract exists.
 
