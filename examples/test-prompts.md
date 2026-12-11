@@ -16,6 +16,7 @@ Run each in a fresh agent session. Always: `validate_project.py` PASS; `npm run 
 | I | Interrupt after phase 5, new session | Agent runs `scaffold.py status`, resumes without re-reading the BRD |
 | J | A + BRD line "bottom tab bar: Home, Stores, Products, Profile" | Blueprint `layout.app` = tabs with those labels (evidence in `assumptions`); label-only tab bar; details screens pushed above the tabs; test opens every tab |
 | K | A + BRD line "side menu with Main (tabs: Home, Stores) and Profile" | Mixed `layout`: drawer containing a tabs container; drawer deps + gesture root (+ worklets Babel plugin on CLI); test opens every tab and drawer item |
+| M | B or C + "no Firebase" | No `@react-native-firebase/*`, `firebase.json`, `app.config.js` or `native` step; `core/monitoring` no-op with the same API; typecheck/lint/tests pass; later `"firebase": true` + `generate --refresh` swaps in the Firebase files |
 | L | B or C, then no Firebase files | App builds and runs; monitoring no-op; `scaffold.py native` leaves RN Firebase config plugins off (Expo) / guards `FirebaseApp.configure()` (CLI); adding both files + rerunning `native` turns them on |
 
 Mechanical check without an agent (Expo; for CLI use `npx @react-native-community/cli@latest init Demo` and set runtime `cli`, navigation `react-navigation` in a copy of the blueprint):

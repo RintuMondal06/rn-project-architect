@@ -47,6 +47,7 @@ from blueprint import (  # noqa: E402
     route_name,
     screens_in,
     unplaced_screens,
+    uses_firebase,
 )
 import components  # noqa: E402
 from navgen import expo_push_call, expo_router_base, gen_expo_router, gen_jest_setup, gen_react_navigation, rn_navigate_call  # noqa: E402
@@ -119,8 +120,13 @@ class Writer:
                     folder_path.rmdir()
 
 
+NOOP_MARKER = "@rn-architect:monitoring-noop"
+
+
 def template_parts(bp: dict) -> list[Path]:
-    return [TEMPLATES / p for p in ("common", f"runtime-{bp['runtime']}", f"nav-{bp['navigation']}")]
+    parts = ["common", f"runtime-{bp['runtime']}", f"nav-{bp['navigation']}"]
+    parts += ["monitoring-firebase", f"firebase-{bp['runtime']}"] if uses_firebase(bp) else ["monitoring-noop"]
+    return [TEMPLATES / p for p in parts]
 
 
 def copy_templates(bp: dict, w: Writer) -> None:
@@ -128,7 +134,15 @@ def copy_templates(bp: dict, w: Writer) -> None:
         if not base.is_dir():
             continue
         for file in sorted(p for p in base.rglob("*") if p.is_file()):
-            w.put(file.relative_to(base).as_posix(), file.read_text(encoding="utf-8"))
+            rel, content = file.relative_to(base).as_posix(), file.read_text(encoding="utf-8")
+            dest = w.root / rel
+            # Firebase chosen after a no-Firebase setup: the untouched no-op monitoring files give way to the real ones.
+            if uses_firebase(bp) and dest.is_file() and NOOP_MARKER in dest.read_text(encoding="utf-8", errors="replace"):
+                dest.write_text(content, encoding="utf-8")
+                w.written.add(rel)
+                w.updated.append(rel)
+                continue
+            w.put(rel, content)
 
 
 # ---------------------------------------------------------------- features and screens
@@ -214,12 +228,14 @@ def dependency_rows(bp: dict) -> list[list[str]]:
         ["zustand", "Client state: small stores without providers (session store)"],
         ["expo-secure-store" if expo else "react-native-keychain", "Tokens in Keychain/Keystore (this device only)"],
         ["react-native-toast-message", "Toasts behind `core/feedback/toast` (swappable)"],
-        ["@react-native-firebase/app, crashlytics, analytics", "Crash reporting and analytics behind `core/monitoring` (swappable)"],
         ["jest-expo, jest, @testing-library/react-native" if expo
          else "@testing-library/react-native, babel-plugin-module-resolver", "Tests" + ("" if expo else "; `@/` alias at runtime")],
     ]
-    if expo:
+    if uses_firebase(bp):
+        rows.insert(-1, ["@react-native-firebase/app, crashlytics, analytics", "Crash reporting and analytics behind `core/monitoring` (swappable)"])
+    if expo and uses_firebase(bp):
         rows.insert(-1, ["expo-build-properties", "iOS dynamic frameworks, required by React Native Firebase (Firebase iOS SDK via SPM)"])
+    if expo:
         rows.insert(-1, ["expo-system-ui", "Applies `userInterfaceStyle` on Android (native alerts, keyboard, root background)"])
         rows.append(["eslint 9, eslint-config-expo (flat config)", "Lint + layer boundaries"])
     else:
@@ -282,6 +298,26 @@ def gen_architecture(bp: dict, w: Writer, project: Path) -> None:
     firebase_files = ("`GoogleService-Info.plist` and `google-services.json` in the project root (set `ios.bundleIdentifier` and "
                       "`android.package` in app.json first; the files are issued for those ids)"
                       if expo else "`google-services.json` in `android/app/`, `GoogleService-Info.plist` added to the Xcode target")
+    if uses_firebase(bp):
+        monitoring_section = f"""## Crash reporting and analytics (Firebase)
+
+Add {firebase_files}. Until then monitoring is a silent no-op, so the app still runs. Call `identifyUser(id)` after
+login with an opaque id (never email/phone); screen views are tracked automatically as route names/patterns;
+custom events via `analytics.track('snake_case_name', params)` with no personal data. `firebase.json` turns off Firebase's
+automatic screen reporting (no duplicates). Analytics stays off until `initMonitoring()` enables it in release builds;
+Crashlytics collects in release builds from the first launch (debug builds never). Consent (GDPR/ATT): store the
+user's choice in a plain preference and call `initMonitoring(choice === 'granted')` on every launch (it overrides the
+last launch); on a new grant also call `crashReporter.setEnabled(true)` / `analytics.setEnabled(true)`. Crashlytics
+applies that from the next launch, so also set `"crashlytics_auto_collection_enabled": false` in `firebase.json`.
+{'Requires a development build (not Expo Go). `app.config.js` adds the Firebase config plugins once both files exist: add them, then `npx expo prebuild --clean` (or `npx expo run:ios` / `run:android`). Development builds log a warning while Firebase is not configured.' if expo else 'The native wiring (Podfile dynamic frameworks, guarded `FirebaseApp.configure()`, Gradle plugins applied when `google-services.json` exists) was applied at setup: add the files, then `cd ios && bundle exec pod install`. Development builds log a warning while Firebase is not configured.'}"""
+    else:
+        monitoring_section = """## Crash reporting and analytics (not set up)
+
+Firebase was declined at setup. `core/monitoring` keeps the full API (`crashReporter`, `analytics`, `identifyUser`,
+`initMonitoring`) as no-ops, so ErrorBoundary, the logger and screen tracking already call it; errors still reach the
+logger. Add a vendor later without touching call sites: implement the methods in `core/monitoring/`, or for Firebase
+set `"firebase": true` in `.rn-architect/blueprint.json`, run `scaffold.py generate --refresh` (it replaces the
+untouched no-op files) and the install lines it prints."""
     text = f"""# Architecture: {bp['app']['name']}
 
 Generated foundation: {runtime}, {router_name}, TypeScript strict. Design mode: `{bp['mode']}`.
@@ -318,7 +354,7 @@ Tabs/drawer exist only where the BRD or design shows them; item labels come from
 | `core/api/queryClient.ts` | TanStack Query: retry transient errors only, foreground refetch, error toast for failed mutations |
 | `core/session/sessionStore.ts` | Zustand session (`unknown -> signedOut/signedIn`), access + refresh token in secure storage |
 | `core/storage/secureStorage.ts` | Keychain/Keystore, readable after first unlock (background launches work), this device only |
-| `core/monitoring/` | `crashReporter`, `analytics`, `identifyUser` (Firebase; collection off in dev; never throws) |
+| `core/monitoring/` | `crashReporter`, `analytics`, `identifyUser` ({'Firebase; collection off in dev; never throws' if uses_firebase(bp) else 'no-op: no vendor chosen; same API for a later one'}) |
 | `core/errors/` | `ErrorBoundary` (render crashes, reported to Crashlytics) and global handler (logs uncaught errors, which Crashlytics' own handler reports; reports release-build unhandled promise rejections) |
 | `core/feedback/toast.ts` | `showToast` / `showErrorToast`; host mounted once in AppProviders |
 | `core/logging/logger.ts` | Levelled logger with key redaction; warnings/errors become crash breadcrumbs |
@@ -373,17 +409,7 @@ resolves the PostScript name, Android the file name), then set `FONT_FAMILIES`
 Launch: while the stored session is read (one keychain read) the navigator renders nothing over the native splash/window
 background. Add a splash-screen library only if a design defines a branded launch.
 
-## Crash reporting and analytics (Firebase)
-
-Add {firebase_files}. Until then monitoring is a silent no-op, so the app still runs. Call `identifyUser(id)` after
-login with an opaque id (never email/phone); screen views are tracked automatically as route names/patterns;
-custom events via `analytics.track('snake_case_name', params)` with no personal data. `firebase.json` turns off Firebase's
-automatic screen reporting (no duplicates). Analytics stays off until `initMonitoring()` enables it in release builds;
-Crashlytics collects in release builds from the first launch (debug builds never). Consent (GDPR/ATT): store the
-user's choice in a plain preference and call `initMonitoring(choice === 'granted')` on every launch (it overrides the
-last launch); on a new grant also call `crashReporter.setEnabled(true)` / `analytics.setEnabled(true)`. Crashlytics
-applies that from the next launch, so also set `"crashlytics_auto_collection_enabled": false` in `firebase.json`.
-{'Requires a development build (not Expo Go). `app.config.js` adds the Firebase config plugins once both files exist: add them, then `npx expo prebuild --clean` (or `npx expo run:ios` / `run:android`). Development builds log a warning while Firebase is not configured.' if expo else 'The native wiring (Podfile dynamic frameworks, guarded `FirebaseApp.configure()`, Gradle plugins applied when `google-services.json` exists) was applied at setup: add the files, then `cd ios && bundle exec pod install`. Development builds log a warning while Firebase is not configured.'}
+{monitoring_section}
 
 ## Recipes
 
@@ -419,18 +445,30 @@ Non-sensitive persistence (MMKV/AsyncStorage), i18n, forms (React Hook Form + Zo
 offline/online manager (NetInfo), feature flags, in-app theme toggle. Each needs a concrete requirement first.
 """
     w.put("ARCHITECTURE.md", text)
+    # ARCHITECTURE.md is never overwritten (teams edit it); a Firebase switch swaps only its monitoring section.
+    arch, noop_heading = project / "ARCHITECTURE.md", "## Crash reporting and analytics (not set up)"
+    current = arch.read_text(encoding="utf-8") if arch.is_file() else ""
+    if uses_firebase(bp) and noop_heading in current and "## Recipes" in current:
+        start = current.index(noop_heading)
+        end = current.index("## Recipes", start)
+        arch.write_text(current[:start] + monitoring_section + "\n\n" + current[end:], encoding="utf-8")
+        w.updated.append("ARCHITECTURE.md (monitoring section)")
 
 
 def gen_readme(bp: dict, w: Writer) -> None:
     expo = bp["runtime"] == "expo"
-    run = ("npx expo run:ios / npx expo run:android   # development build (Firebase needs native code, not Expo Go)" if expo
+    firebase = uses_firebase(bp)
+    run = ("npx expo run:ios / npx expo run:android   # development build (Firebase needs native code, not Expo Go)"
+           if expo and firebase else "npx expo start          # Expo Go or a development build" if expo
            else "npm start\nnpm run ios             # cd ios && bundle exec pod install first\nnpm run android")
-    env = ("cp .env.example .env    # set EXPO_PUBLIC_API_URL / EXPO_PUBLIC_AUTH_REFRESH_PATH from the API contract\n"
-           "# before the first build: set ios.bundleIdentifier and android.package in app.json,\n"
-           "# then add GoogleService-Info.plist and google-services.json (Firebase) in the project root;\n"
-           "# app.config.js turns Firebase on when both exist (rebuild: npx expo prebuild --clean)" if expo
-           else "# set apiUrl / authRefreshPath in src/core/config/env.ts from the API contract\n"
-                "# Firebase: android/app/google-services.json and GoogleService-Info.plist added to the Xcode target")
+    expo_firebase = ("\n# before the first build: set ios.bundleIdentifier and android.package in app.json,\n"
+                     "# then add GoogleService-Info.plist and google-services.json (Firebase) in the project root;\n"
+                     "# app.config.js turns Firebase on when both exist (rebuild: npx expo prebuild --clean)")
+    cli_firebase = "\n# Firebase: android/app/google-services.json and GoogleService-Info.plist added to the Xcode target"
+    env = ("cp .env.example .env    # set EXPO_PUBLIC_API_URL / EXPO_PUBLIC_AUTH_REFRESH_PATH from the API contract"
+           + (expo_firebase if firebase else "") if expo
+           else "# set apiUrl / authRefreshPath in src/core/config/env.ts from the API contract"
+                + (cli_firebase if firebase else ""))
     w.put("README.md", f"""# {bp['app']['name']}
 
 React Native app foundation generated from the BRD{' and Figma' if bp['mode'] != 'brd-only' else ''}.
@@ -705,7 +743,8 @@ def configure_expo_app_json(bp: dict, app_json: Path, project: Path, notes: list
         expo.setdefault("experiments", {})["typedRoutes"] = True
     expo["userInterfaceStyle"] = "automatic"  # light/dark follow the OS (core/theme/appearance.ts)
     app_json.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    reconcile_expo_firebase(app_json, project, notes)
+    if uses_firebase(bp):
+        reconcile_expo_firebase(app_json, project, notes)
 
 
 def reconcile_expo_firebase(app_json: Path, project: Path, notes: list[str]) -> None:
@@ -743,9 +782,9 @@ def package_manager(project: Path) -> tuple[str, str]:
 
 
 def install_hint(bp: dict, project: Path) -> list[str]:
+    firebase = uses_firebase(bp)
     common = ["react-native-screens", "react-native-safe-area-context", "axios", "@tanstack/react-query", "zustand",
-              "react-native-toast-message", "@react-native-firebase/app", "@react-native-firebase/crashlytics",
-              "@react-native-firebase/analytics", "react-native-svg"]
+              "react-native-toast-message", "react-native-svg", *(RNFB_PLUGINS if firebase else ())]
     add, add_dev = package_manager(project)
     pkg_path = project / "package.json"
     pkg = json.loads(pkg_path.read_text(encoding="utf-8")) if pkg_path.exists() else {}
@@ -755,7 +794,8 @@ def install_hint(bp: dict, project: Path) -> list[str]:
                "react-native-svg-transformer"]
     if bp["runtime"] == "expo":
         # react-dom pins the web peer to the SDK's React; otherwise npm pulls a newer one (ERESOLVE).
-        deps = nav_packages(bp) + common + ["expo-secure-store", "expo-build-properties", "expo-system-ui", "expo-font", "expo-asset", "react-dom"]
+        deps = nav_packages(bp) + common + ["expo-secure-store", *(["expo-build-properties"] if firebase else []),
+                                            "expo-system-ui", "expo-font", "expo-asset", "react-dom"]
         # `expo install -- --save-dev` still saves SDK-mapped packages as dependencies: use the package manager,
         # pinned to the SDK major, then `npx expo install --fix` (also corrects template patch drift).
         expo_ver = pkg.get("dependencies", {}).get("expo", "")
@@ -763,7 +803,8 @@ def install_hint(bp: dict, project: Path) -> list[str]:
         pin = f"@~{sdk.group(1)}.0.0" if sdk else ""
         # expo-router peers on RNTL >= 14, which renders with `test-renderer` (no react-test-renderer needed).
         dev = [f"jest-expo{pin}", f"eslint-config-expo{pin}", *tooling]
-        return [f"npx expo install {' '.join(deps)}", f"{add_dev} {' '.join(dev)}", "npx expo install --fix", native_step(project)]
+        steps = [f"npx expo install {' '.join(deps)}", f"{add_dev} {' '.join(dev)}", "npx expo install --fix"]
+        return [*steps, native_step(project)] if firebase else steps
     deps = nav_packages(bp) + common + ["react-native-keychain"]
     dev = [*tooling, "prettier@^3", "babel-plugin-module-resolver", "react-native-asset"]
     steps = [f"{add} {' '.join(deps)}", f"{add_dev} {' '.join(dev)}"]
@@ -771,7 +812,7 @@ def install_hint(bp: dict, project: Path) -> list[str]:
     if stale:
         remove = add.replace("install", "uninstall").replace(" add", " remove")
         steps.append(f"{remove} {' '.join(stale)}")
-    return [*steps, native_step(project), "cd ios && bundle exec pod install"]
+    return [*steps, *([native_step(project)] if firebase else []), "cd ios && bundle exec pod install"]
 
 
 def native_step(project: Path) -> str:
@@ -831,7 +872,14 @@ def cmd_generate(args: argparse.Namespace) -> int:
     pkg_path = project / "package.json"
     if pkg_path.is_file():
         pkg = json.loads(pkg_path.read_text(encoding="utf-8"))
-        unused = unused_layout_packages(bp, {**pkg.get("dependencies", {}), **pkg.get("devDependencies", {})})
+        installed = {**pkg.get("dependencies", {}), **pkg.get("devDependencies", {})}
+        readme = project / "README.md"
+        if uses_firebase(bp) and readme.is_file() and "Firebase" not in readme.read_text(encoding="utf-8"):
+            notes.append("README.md kept as is: add the Firebase setup steps (see ARCHITECTURE.md, Crash reporting and analytics)")
+        if not uses_firebase(bp) and any(p in installed for p in RNFB_PLUGINS):
+            notes.append("firebase: false: uninstall " + " ".join(p for p in RNFB_PLUGINS if p in installed)
+                         + " (and remove firebase.json, app.config.js Firebase wiring) unless other code uses them")
+        unused = unused_layout_packages(bp, installed)
         if unused:
             notes.append("no longer needed by the navigation layout (uninstall unless other code uses them): " + ", ".join(unused))
     for n in notes:
@@ -874,6 +922,9 @@ def cmd_native(args: argparse.Namespace) -> int:
     versions read from the installed @react-native-firebase/app package (never from memory)."""
     project = Path(args.project).resolve()
     bp = json.loads(Path(args.blueprint).read_text(encoding="utf-8"))
+    if not uses_firebase(bp):
+        print('nothing to do: Firebase not chosen ("firebase": false in the blueprint)')
+        return 0
     if bp.get("runtime") == "expo":
         notes: list[str] = []
         reconcile_expo_firebase(project / "app.json", project, notes)

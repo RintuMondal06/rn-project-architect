@@ -6,6 +6,7 @@
   "runtime": "expo",
   "navigation": "expo-router",
   "mode": "brd-only",
+  "firebase": true,
   "entry": {
     "public": "AUTH-LOGIN",
     "app": "HOME"

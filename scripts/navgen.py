@@ -640,6 +640,28 @@ def gen_jest_setup(bp: dict, w: Writer) -> None:
         "import 'react-native-gesture-handler/jestSetup';\nimport { setUpTests } from 'react-native-reanimated';\n\n"
         "setUpTests();\n\n" if drawer else ""
     )
+    # Only when Firebase is chosen: jest.mock of a package that is not installed fails module resolution.
+    firebase_mocks = ("""
+jest.mock('@react-native-firebase/app', () => ({
+  getApps: jest.fn(() => [{ name: '[DEFAULT]' }]),
+}));
+
+jest.mock('@react-native-firebase/crashlytics', () => ({
+  getCrashlytics: jest.fn(() => ({})),
+  log: jest.fn(),
+  recordError: jest.fn(),
+  setUserId: jest.fn(async () => null),
+  setCrashlyticsCollectionEnabled: jest.fn(async () => null),
+}));
+
+jest.mock('@react-native-firebase/analytics', () => ({
+  getAnalytics: jest.fn(() => ({})),
+  logEvent: jest.fn(async () => undefined),
+  logScreenView: jest.fn(async () => undefined),
+  setUserId: jest.fn(async () => undefined),
+  setAnalyticsCollectionEnabled: jest.fn(async () => undefined),
+}));
+""" if bp.get("firebase") is True else "")
     w.put("jest.setup.ts", f"""{MARK_TS}
 // Native modules are replaced with in-memory fakes so tests run without a device.
 {native_nav}jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
@@ -658,24 +680,4 @@ jest.mock('@/core/storage/secureStorage', () => {{
     }},
   }};
 }});
-
-jest.mock('@react-native-firebase/app', () => ({{
-  getApps: jest.fn(() => [{{ name: '[DEFAULT]' }}]),
-}}));
-
-jest.mock('@react-native-firebase/crashlytics', () => ({{
-  getCrashlytics: jest.fn(() => ({{}})),
-  log: jest.fn(),
-  recordError: jest.fn(),
-  setUserId: jest.fn(async () => null),
-  setCrashlyticsCollectionEnabled: jest.fn(async () => null),
-}}));
-
-jest.mock('@react-native-firebase/analytics', () => ({{
-  getAnalytics: jest.fn(() => ({{}})),
-  logEvent: jest.fn(async () => undefined),
-  logScreenView: jest.fn(async () => undefined),
-  setUserId: jest.fn(async () => undefined),
-  setAnalyticsCollectionEnabled: jest.fn(async () => undefined),
-}}));
-""", generated=True)
+{firebase_mocks}""", generated=True)
