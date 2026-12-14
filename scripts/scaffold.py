@@ -418,7 +418,8 @@ background. Add a splash-screen library only if a design defines a branded launc
 - **Screen**: with the rn-project-architect skill, add it to `.rn-architect/blueprint.json` (and to `layout` if it is a
   tab/drawer item) and run its `scripts/scaffold.py generate .rn-architect/blueprint.json . --refresh`. By hand: add the
   screen in `features/<f>/screens/`, its route ({'an Expo Router file (see NAVIGATION_MAP)' if expo else 'a `RootParamList` entry and a `<Stack.Screen>`'}) and update `docs/NAVIGATION_MAP.md`.
-- **Shared component**: promote to `shared/components` on the second real use, not before.
+- **Shared component**: promote to `shared/components` on the second real use, not before (with a Figma design,
+  a pattern the design repeats across frames counts as that use).
 
 ## Features
 

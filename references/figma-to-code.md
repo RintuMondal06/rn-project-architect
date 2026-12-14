@@ -29,7 +29,7 @@ URL parsing: `figma.com/design/<fileKey>/<name>?node-id=12-345` -> `fileKey`, `n
 1. `get_metadata` on the page/node: frame tree only. Map frames to blueprint screens by name and content; flag orphan frames; ignore overlays/components as screens. Record frame `nodeId`, width x height.
 2. `get_variable_defs` once (on a representative frame) -> `design/tokens.json`. No variables: derive from styles in design context, mark them `source: "styles"`.
 3. `get_code_connect_map` once: mapped nodes reuse the mapped code component instead of rebuilding it.
-4. `get_design_context` per in-scope frame, small parallel batches, with a screenshot in the same call (or `get_screenshot` if none returned) saved to `design/frames/<screenId>.png`. The screenshot is the visual target, never an asset in code.
+4. `get_design_context` per in-scope frame, small parallel batches, with a screenshot (else `get_screenshot`). Save every frame screenshot at once to `design/frames/<screenId>.png` (state frames: `<screenId>.<state>.png`): comparison needs files, not images seen in the conversation. The screenshot is the visual target, never an asset in code.
 5. Sparse/truncated response (large frame): do not build from it; request each visible section's child `nodeId` (from metadata) in one parallel `get_design_context` batch.
 6. Cache everything in `design/`; never re-fetch. `design/inventory.json` = `{fileKey, screens: {<screenId>: {frame, nodeId, ...}}}`, per screen: frame name, `nodeId`, viewport, sections (child `nodeId`s), text styles, colours, assets, patterns, states (loading/empty/error/disabled/selected: frame `nodeId` or `missing`), prototype target.
 
@@ -42,7 +42,7 @@ URL parsing: `figma.com/design/<fileKey>/<name>?node-id=12-345` -> `fileKey`, `n
 - Absolute positioning -> flexbox (auto layout maps to `flexDirection`, `gap`, `padding`, `alignItems`/`justifyContent`); keep absolute only for true overlays.
 - Shadows -> iOS `shadow*` + Android `elevation` from the elevation tokens. Blur/backdrop effects: approximate and log in `DESIGN_SYSTEM.md`.
 - Hover/web-only CSS: drop; pressed states use `Pressable`.
-- Frame taller than viewport -> `ScrollView`/`FlashList`; header/footer fixed as shown.
+- Frame taller than viewport -> the `Screen` container's scroll or `FlashList`; header/footer fixed as shown.
 
 ## Assets
 
@@ -58,7 +58,7 @@ SVG-as-component support is generated in every mode (see ARCHITECTURE.md "Assets
 1. **Tokens** -> `src/core/theme/tokens.ts`: semantic colour roles (text, surface, border, action, status), typography (family, size, weight, line height, letter spacing), spacing, radius, elevation. Prefer Figma variables; normalise near-duplicates only with a documented mapping. Keep brand colours exact. Light/dark from variable modes when present; otherwise one palette.
 2. **Scaling**: set `BASE_WIDTH`/`BASE_HEIGHT` in `core/theme/scale.ts` to the Figma frame size; use `hs` (horizontal), `vs` (vertical), `ms` (moderate: fonts, icons, radii) instead of raw numbers.
 3. **Fonts** (setup generated; ARCHITECTURE.md "Fonts"): one file per Figma weight in `src/assets/fonts/`, named by PostScript name; set `FONT_FAMILIES` in `core/theme/fonts.ts`, then Expo `fontAssets.ts` / CLI `npm run fonts:link`. Text uses `typography.weight.*`. Figma has no font files: ask the user, never substitute silently.
-4. **Common components** (only patterns used across features; Figma components/instances are the evidence): text wrapper, button variants, input/field, screen container (safe area), header, card/divider/badge, dialog/toast host. Figma variants -> typed props.
+4. **Common components** (patterns the design repeats; instances or identical structure: architecture.md "Component placement", "Screen chrome"): text wrapper, button variants, input/field, screen container (safe area, scroll, keyboard), header, card/divider/badge, sheet/modal shell, dialog/toast host. Figma variants -> typed props.
 5. **Feature components** inside the owning feature, built from shared primitives; shared primitives never import features.
 6. **Screens**: compose only; replace the generated stub, keep the same file, export name and props type. Use `showToast`/`ErrorBoundary` from `core`, not new ones. Local interactions only when design/BRD supports them; data-dependent actions stay inert. Label any sample content as sample.
 
@@ -66,6 +66,6 @@ Partial Figma: undesigned screens (or screens missing a BRD-required state frame
 
 ## Visual validation
 
-If the app can run: capture each implemented screen on a device whose logical width matches the frame, compare with `design/frames/<screenId>.png`: layout, type, colour, spacing, assets (position, proportion), scroll. Fix high-impact diffs, re-capture. List screens not compared. Never claim pixel-perfect without a real comparison.
+See `references/quality.md` "Visual comparison".
 
 `DESIGN_SYSTEM.md` (<= 40 lines): Figma file key, token source (variables/styles/screenshots), approximations, token gaps, component list with Code Connect status, evidence limits.

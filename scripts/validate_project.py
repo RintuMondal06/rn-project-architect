@@ -262,6 +262,19 @@ def main() -> int:
             elif not chosen and "generate" in state.get("done", []):
                 warns.append("Figma mode: no screens selected for the components phase yet (`scaffold.py screens`)")
 
+            # Screen chrome (skill references/architecture.md): shared container, navigator-owned status bar.
+            has_screen = (src / "shared" / "components" / "Screen.tsx").is_file()
+            if not has_screen and any(s.get("ui") == "implemented" for s in screens):
+                warns.append("build the screen container first (figma-to-code build order step 4): "
+                             "src/shared/components/Screen.tsx missing")
+            for file in sorted(p for p in (src / "features").glob("*/screens/**/*") if p.suffix in (".ts", ".tsx")):
+                text = file.read_text(encoding="utf-8", errors="replace")
+                rel = file.relative_to(root)
+                if "<StatusBar" in text:
+                    warns.append(f"set per-screen status bar via navigator options (architecture.md Screen chrome): {rel}")
+                if has_screen and re.search(r"import\s[^;]*\b(?:SafeAreaView|KeyboardAvoidingView)\b", text):
+                    warns.append(f"compose the shared Screen container: {rel}")
+
         # Placeholders (no approved design, ui != implemented) must not invent UI, in every mode.
         for s in screens:
             f = src / "features" / s["feature"] / "screens" / f"{s['component']}.tsx"
