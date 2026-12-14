@@ -37,7 +37,17 @@ Latest means the newest version the platform supports, never a newer major it do
 3. `npm run typecheck`, `npm run lint` (0 errors, 0 warnings), `npm test` (generated suites: API client + refresh, query client, error boundary, session, logger, theme, monitoring, providers, navigation incl. every tab/drawer item).
 4. Bundle: `npx expo export --platform android` or `npx react-native bundle --platform android --dev false --entry-file index.js --bundle-output /tmp/main.jsbundle`.
 5. Native: `scaffold.py native` done (Firebase only); Expo `npx expo prebuild --clean` (Firebase plugins on only with both Firebase files); CLI `pod install` + simulator/emulator build, only if the toolchain exists. RN Firebase needs dynamic iOS frameworks; follow `pod install`'s message if the installed version says otherwise.
-6. Figma mode: no temporary Figma asset URLs or raw hex/px in `src/` outside `core/theme`; visual comparison against `design/frames/<screenId>.png`, only if the app can run.
+6. Figma mode: no temporary Figma asset URLs or raw hex/px in `src/` outside `core/theme`; visual comparison per "Visual comparison" below.
+
+## Visual comparison (Figma modes)
+
+- Only if the app can run. If the user stops it to review manually, report "not run".
+- References: `design/frames/<screenId>.png` from the design phase; fetch and save any missing ones before comparing.
+- Device: logical width = frame width. None installed: create one when the device type exists (`xcrun simctl create`), else use the nearest width and record the difference in `DESIGN_SYSTEM.md`. A device the user names wins.
+- Wait for the first JS bundle to finish before capturing; a launch-screen capture is not a comparison.
+- Reach screens through the app with tap automation if installed (Maestro, `idb`, `adb shell input tap`). Otherwise temporarily change the start route: back up the navigator file first, restore it byte for byte, confirm with `diff` before finishing; never leave or commit the change.
+- Compare: layout, type, colour, spacing, asset position and proportion, scroll, status bar, keyboard. Fix high-impact differences; re-capture after every fix.
+- Report: screens compared, screens not compared or not re-checked after the last fix, device and width difference. Never claim pixel-perfect without a real comparison.
 
 ## Final report (<= 15 lines)
 

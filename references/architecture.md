@@ -49,7 +49,16 @@ Never copy server data into Zustand. Validate API responses at the feature bound
 
 ## Component placement
 
-Feature-specific meaning -> stays in the feature. Promote to `shared/components` on a real second use or a stable app-wide primitive. Similar looks alone do not justify sharing.
+- Feature-specific meaning stays in the feature.
+- Promote to `shared/components` on a real second use, a stable app-wide primitive, or (Figma modes) a pattern the design repeats across frames or features: component instances, or the same structure and behaviour (screen container, sheet/modal shell, header).
+- Figma modes: the design's repetition is the second use; do not wait for a second implemented screen.
+- Share behaviour (structure, dismissal, safe area, presentation); similar looks alone do not justify sharing.
+
+## Screen chrome (Figma modes)
+
+- **Screen container:** one `shared/components/Screen` owns safe-area edges and background, optional scroll (`keyboardShouldPersistTaps="handled"`) and form keyboard handling. Screens never compose their own `SafeAreaView`/`KeyboardAvoidingView`/`ScrollView` wrapper. Keyboard: `KeyboardAvoidingView` with `padding` on iOS; verify Android on a device (edge-to-edge is the default in recent RN); add `react-native-keyboard-controller` only if the built-in fails there.
+- **Status bar:** one default at the root (generated in `AppProviders`, follows the theme). A screen that differs sets it through the navigator: native-stack `statusBarStyle` screen option, or Expo Router `Stack.Screen` options; state-dependent: a focus-aware hook. Never a `<StatusBar>` element per screen: stacked screens stay mounted and the last-mounted one wins.
+- **Overlays:** a sheet or dialog the design draws over another screen = shared shell (scrim, close control, container, safe-area bottom padding, dismissal) + feature content. A flow step shown as an overlay is a modal route (`presentation: 'transparentModal'` or `'formSheet'`) above the screen the design shows beneath it; otherwise render it in place. Never paint a stand-in copy of the underlying screen.
 
 ## Defaults (change only on explicit choice)
 
