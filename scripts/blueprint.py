@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 from typing import Union
 
 MODES = ("brd-only", "figma", "partial-figma")
+# Where the design came from (Figma modes): a Figma Design file, a Figma Make project, or exported frames.
+DESIGN_SOURCES = ("figma-design", "figma-make", "exports")
 FLOWS = ("public", "app")
 DESIGN = ("not-provided", "figma-designed", "partial", "inferred")
 KINDS = ("tabs", "drawer")
@@ -235,6 +237,8 @@ def check_blueprint(bp: dict) -> list[str]:
     need(bp.get("navigation") in ("expo-router", "react-navigation"), "navigation must be expo-router|react-navigation")
     need(not (bp.get("navigation") == "expo-router" and bp.get("runtime") == "cli"), "expo-router requires runtime expo")
     need(bp.get("mode") in MODES, f"mode must be one of {MODES}")
+    if bp.get("mode") != "brd-only":
+        need(bp.get("design_source", "figma-design") in DESIGN_SOURCES, f"design_source must be one of {DESIGN_SOURCES}")
     need(isinstance(bp.get("firebase"), bool),
          'firebase must be true|false: ask the user whether to set up Firebase Crashlytics + Analytics (decide phase)')
     features = {f.get("id") for f in bp.get("features", [])}

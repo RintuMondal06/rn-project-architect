@@ -5,6 +5,7 @@
 | Source | You can recover |
 |---|---|
 | Live file + Figma MCP | frames, components, variables/styles, constraints, assets, prototype links, Code Connect |
+| Figma Make (download/link) | web-app code: see `references/figma-make.md` |
 | Exported frames/SVG/PDF | layout and assets; no variants or prototype links |
 | Screenshots | approximate visuals only |
 | None | BRD-only mode |
@@ -31,7 +32,7 @@ URL parsing: `figma.com/design/<fileKey>/<name>?node-id=12-345` -> `fileKey`, `n
 3. `get_code_connect_map` once: mapped nodes reuse the mapped code component instead of rebuilding it.
 4. `get_design_context` per in-scope frame, small parallel batches, with a screenshot (else `get_screenshot`). Save every frame screenshot at once to `design/frames/<screenId>.png` (state frames: `<screenId>.<state>.png`): comparison needs files, not images seen in the conversation. The screenshot is the visual target, never an asset in code.
 5. Sparse/truncated response (large frame): do not build from it; request each visible section's child `nodeId` (from metadata) in one parallel `get_design_context` batch.
-6. Cache everything in `design/`; never re-fetch. `design/inventory.json` = `{fileKey, screens: {<screenId>: {frame, nodeId, ...}}}`, per screen: frame name, `nodeId`, viewport, sections (child `nodeId`s), text styles, colours, assets, patterns, states (loading/empty/error/disabled/selected: frame `nodeId` or `missing`), prototype target.
+6. Cache in `design/`; never re-fetch. `design/inventory.json` = `{fileKey, screens: {<screenId>: {frame, nodeId, ...}}}`, per screen: frame name, `nodeId`, viewport, sections (child `nodeId`s), text styles, colours, assets, patterns, states (loading/empty/error/disabled/selected: frame `nodeId` or `missing`), prototype target.
 
 ## Translating MCP output to React Native
 

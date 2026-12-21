@@ -703,6 +703,9 @@ def configure(bp: dict, project: Path, notes: list[str]) -> None:
                 types.append("jest")
             include = data.setdefault("include", ["**/*.ts", "**/*.tsx"])
             include += [p for p in (".expo/types/**/*.ts", "expo-env.d.ts") if p not in include]
+        # design/ holds design inputs (a Figma Make web project among them): never type-checked as app code.
+        exclude = data.setdefault("exclude", ["node_modules"])
+        exclude += [p for p in ("node_modules", "design") if p not in exclude]
         ts_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
     gi = project / ".gitignore"

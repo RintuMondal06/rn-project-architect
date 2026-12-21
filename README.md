@@ -1,6 +1,6 @@
 # RN Project Architect (v3)
 
-Agent skill that turns a BRD (and optional Figma) into an enterprise-grade React Native foundation, for Expo or bare CLI. Scripts and templates do the mechanical work, so the agent spends tokens only on analysis, the user decisions (Figma? runtime? Firebase?) and design-driven UI.
+Agent skill that turns a BRD (and optional Figma: a Design file, exported frames, or a Figma Make project) into an enterprise-grade React Native foundation, for Expo or bare CLI. Scripts and templates do the mechanical work, so the agent spends tokens only on analysis, the user decisions (Figma? runtime? Firebase?) and design-driven UI.
 
 What a generated project contains:
 
