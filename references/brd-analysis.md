@@ -11,7 +11,7 @@ Sources: BRD defines behaviour, roles, rules; Figma defines visuals and demonstr
 
 ## Blueprint fields (see `examples/blueprint.sample.json`)
 
-`app{name,slug}`, `runtime`, `navigation`, `mode` (the last three set in the decide phase), `entry{public,app}` (screen IDs), optional `layout{public?,app?}`, `roles[]`, `features[{id,name}]`, `screens[]`, `requirements[{id,text,status}]`, `transitions[{from,to,evidence}]`, `assumptions[]`, `open_questions[]`, `conflicts[]`.
+`app{name,slug}`, `runtime`, `navigation`, `mode`, `design_source` (Figma modes: `figma-design|figma-make|exports`) (set in the decide phase), `entry{public,app}` (screen IDs), optional `layout{public?,app?}`, `roles[]`, `features[{id,name}]`, `screens[]`, `requirements[{id,text,status}]`, `transitions[{from,to,evidence}]`, `assumptions[]`, `open_questions[]`, `conflicts[]`.
 
 Screen: `id` (e.g. `AUTH-LOGIN`), `component` (`LoginScreen`), `feature`, `flow` (`public`|`app`), `roles[]`, `req[]`, `design` (`not-provided|figma-designed|partial|inferred`), optional `params` (`{"storeId":"string"}`; types `string|number|boolean`, `?` suffix = optional; entry screens take no required params), `ui` (`placeholder|implemented`), `entry[]`, `exits[]`.
 

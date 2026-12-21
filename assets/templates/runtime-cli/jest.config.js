@@ -13,7 +13,7 @@ module.exports = {
   // `.svg` first: Jest applies only the first matching pattern, and `@/assets/x.svg` also matches the alias.
   moduleNameMapper: { '\\.svg$': '<rootDir>/jest/svgMock.tsx', '^@/(.*)$': '<rootDir>/src/$1' },
   ...(reanimatedResolver && { resolver: reanimatedResolver }),
-  testPathIgnorePatterns: ['/node_modules/', '/android/', '/ios/'],
+  testPathIgnorePatterns: ['/node_modules/', '/android/', '/ios/', '/design/'],
   transformIgnorePatterns: [
     'node_modules/(?!((jest-)?react-native(-[^/]+)?|@react-native(-community)?|@react-navigation)/)',
   ],

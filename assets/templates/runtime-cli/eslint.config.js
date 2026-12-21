@@ -6,5 +6,5 @@ const boundaries = require('./eslint.boundaries');
 module.exports = [
   ...rnConfig,
   ...boundaries,
-  { ignores: ['android/**', 'ios/**', 'vendor/**', 'coverage/**', '.bundle/**'] },
+  { ignores: ['android/**', 'ios/**', 'vendor/**', 'coverage/**', '.bundle/**', 'design/**'] },
 ];

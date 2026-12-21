@@ -42,7 +42,7 @@ Latest means the newest version the platform supports, never a newer major it do
 ## Visual comparison (Figma modes)
 
 - Only if the app can run. If the user stops it to review manually, report "not run".
-- References: `design/frames/<screenId>.png` from the design phase; fetch and save any missing ones before comparing.
+- References: `design/frames/<screenId>.png` from the design phase (Figma Make: `references/figma-make.md` step 6); fetch and save any missing ones before comparing.
 - Device: logical width = frame width. None installed: create one when the device type exists (`xcrun simctl create`), else use the nearest width and record the difference in `DESIGN_SYSTEM.md`. A device the user names wins.
 - Wait for the first JS bundle to finish before capturing; a launch-screen capture is not a comparison.
 - Reach screens through the app with tap automation if installed (Maestro, `idb`, `adb shell input tap`). Otherwise temporarily change the start route: back up the navigator file first, restore it byte for byte, confirm with `diff` before finishing; never leave or commit the change.

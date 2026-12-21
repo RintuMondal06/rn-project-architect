@@ -25,6 +25,8 @@ NOOP_MARKER = "@rn-architect:monitoring-noop"
 IMPORT_RE = re.compile(r"""(?:from|import)\s+['"]([^'"]+)['"]""")
 # Raw transport belongs to core/api only; features call apiClient.
 RAW_HTTP_RE = re.compile(r"\bfetch\s*\(|\baxios\b|XMLHttpRequest")
+# Web-only packages (typical of Figma Make / React web code): they do not run in React Native.
+WEB_ONLY_RE = re.compile(r"^(?:react-dom|lucide-react|framer-motion|motion/react|next|sonner|vaul|@radix-ui/.+|next/.+)$")
 FOUNDATION = [
     "src/core/config/env.ts", "src/core/api/httpClient.ts", "src/core/api/apiClient.ts", "src/core/api/queryClient.ts",
     "src/core/errors/ErrorBoundary.tsx", "src/core/feedback/toast.ts", "src/core/session/sessionStore.ts",
@@ -236,6 +238,9 @@ def main() -> int:
                 if not is_test and rel.parts[:2] != ("core", "api") and RAW_HTTP_RE.search(text):
                     check(False, f"raw HTTP outside core/api (use apiClient): {rel}")
                 for spec in IMPORT_RE.findall(text):
+                    if WEB_ONLY_RE.match(spec):
+                        check(False, f"web-only import in a React Native app: {rel} imports {spec}")
+                        continue
                     target = resolve_import(spec, file, src)
                     if target is None:
                         continue

@@ -4,4 +4,4 @@ const expoConfig = require('eslint-config-expo/flat');
 
 const boundaries = require('./eslint.boundaries');
 
-module.exports = defineConfig([expoConfig, ...boundaries, { ignores: ['dist/*', '.expo/*', 'coverage/*'] }]);
+module.exports = defineConfig([expoConfig, ...boundaries, { ignores: ['dist/*', '.expo/*', 'coverage/*', 'design/**'] }]);
